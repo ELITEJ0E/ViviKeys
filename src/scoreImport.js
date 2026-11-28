@@ -74,6 +74,5 @@ export async function recognizeImage(file,apiKey,signal){
  const value=candidate.content?.parts?.filter(p=>!p.thought).map(p=>p.text||'').join('');if(!value)throw Error('No readable transcription returned.');
  return JSON.parse(value);
 }
-// Locally render a piano-like additive instrument into an ordinary WAV. No
-// audio download or external soundfont is required; this is not a sampled piano.
+// Render recorded acoustic grand piano samples into an ordinary stereo WAV.
 export async function renderPiano(notes,duration,signal,onProgress=()=>{}){const {renderGrandPiano}=await import('./grandPianoAudio.js');return renderGrandPiano(notes,duration,'both',signal,onProgress);}

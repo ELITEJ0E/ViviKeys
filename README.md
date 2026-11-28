@@ -14,7 +14,7 @@ JOE-Music MIR modules are vendored unchanged from revision 6560dbe217d21643d5abe
 
 ## Audio sources
 
-YouTube via existing extractor, public Suno MP3 when accessible, direct HTTPS audio with CORS and local audio uploads. QQ Music and other provider pages require VITE_MEDIA_RESOLVER_API (authorized service accepting POST JSON {url}, returning audio). No universal extraction or access-control bypass. Maximum 100 MB, 10 minutes. Provider availability depends on upstream. No secrets in client env.
+YouTube via existing extractor, public Suno MP3 when accessible, direct HTTPS audio with CORS and local audio uploads. QQ Music share text, short links and canonical song pages use the dedicated same-origin /api/qq-music endpoint. It resolves a song ID and requests only audio QQ offers to an anonymous guest; unavailable, account-only or region-restricted tracks return an explanation. Other provider pages require VITE_MEDIA_RESOLVER_API (authorized service accepting POST JSON {url}, returning audio). No universal extraction or access-control bypass. Maximum 100 MB, 10 minutes. Provider availability depends on upstream. No secrets in client env.
 
 ## Offline
 
@@ -41,3 +41,5 @@ The Jianpu tab converts the existing MIDI note events into movable-Do numbered n
 ## Score to piano and local persistence
 
 Import score from the Studio or Library. Uncompressed score-partwise MusicXML and explicitly typed Jianpu run locally. PNG/JPEG/WebP sheet photos use a user-supplied Gemini API key for a single request; the image is sent to Google, the key is never saved, and recognition requires manual review. Set optional VITE_SCORE_VISION_MODEL to a supported vision model. No bundled or server API key. Image recognition accuracy has not been validated on real scores. The renderer produces a local piano-like synthesized WAV, not a recorded grand piano. Score imports retain their source file and editable notes in IndexedDB, and edits regenerate audio. Audio uploads are deduplicated by SHA-256 after successful analysis. localStorage stores only last song ID, playback position and view; audio blobs and decoded note events remain in IndexedDB to avoid small localStorage quota. Browser storage may be cleared or evicted. MusicXML uses initial tempo, printed order once, no grace notes or transposing instruments.
+
+QQ Music import needs no credentials for guest-playable tracks. The server restricts requests and redirects to QQ domains, does not cache or log signed playback URLs, and streams the provider's returned audio. Shorter audio is labeled partial when duration metadata is available. The endpoint uses QQ web playback interfaces (not a guaranteed public developer API); upstream changes can break it. Only import recordings you are authorized to analyze. Local Vite dev and preview expose the same endpoint.

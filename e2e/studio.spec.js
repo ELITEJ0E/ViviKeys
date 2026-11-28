@@ -123,7 +123,7 @@ test('detection profile selection actually re-analyzes saved audio and rebuilds 
  const audio=page.locator('audio');await audio.evaluate(a=>a.currentTime=1.1);
  const previous=await audio.evaluate(a=>a.src);
  async function change(label,profile){
-  await page.getByRole('button',{name:'More playback options'}).click();await page.getByRole('combobox',{name:'Detection detail'}).click();await page.getByRole('option',{name:label,exact:true}).click();
+  await page.getByRole('button',{name:'More playback options'}).click();await expect(page.getByRole('combobox',{name:'Piano articulation'})).toHaveCount(0);await page.getByRole('combobox',{name:'Detection detail'}).click();await page.getByRole('option',{name:label,exact:true}).click();
   await expect(page.getByRole('heading',{name:'Profile benchmark ('+profile+')',exact:true})).toBeVisible({timeout:120000});
   await expect(page.locator('.trackinfo')).toContainText(profile);await expect(page.getByRole('button',{name:'Decoded piano',exact:true})).toHaveAttribute('aria-pressed','true');
   await expect.poll(()=>audio.evaluate(a=>a.readyState)).toBeGreaterThan(0);await expect.poll(()=>audio.evaluate(a=>a.currentTime)).toBeCloseTo(1.1,1);
@@ -131,7 +131,7 @@ test('detection profile selection actually re-analyzes saved audio and rebuilds 
  await change('Clean (fewer notes)','clean');expect(await audio.evaluate(a=>a.src)).not.toBe(previous);
  await change('Detailed (more notes)','detailed');
  const results=await page.evaluate(async()=>{const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('vivikeys',1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});return new Promise((resolve,reject)=>{const r=db.transaction('songs').objectStore('songs').getAll();r.onsuccess=()=>{db.close();resolve(r.result.filter(s=>s.title.startsWith('Profile benchmark')).map(s=>({id:s.id,profile:s.profile,version:s.version,notes:s.notes.length,hash:s.audioHash})));};r.onerror=()=>reject(r.error);});});
- expect(results.map(r=>r.profile).sort()).toEqual(['balanced','clean','detailed']);expect(new Set(results.map(r=>r.id)).size).toBe(3);expect(new Set(results.map(r=>r.hash)).size).toBe(1);expect(results.every(r=>r.version===5&&r.notes>0)).toBeTruthy();console.log('Profile benchmark: '+JSON.stringify(results.map(({profile,notes})=>({profile,notes}))));
+ expect(results.map(r=>r.profile).sort()).toEqual(['balanced','clean','detailed']);expect(new Set(results.map(r=>r.id)).size).toBe(3);expect(new Set(results.map(r=>r.hash)).size).toBe(1);expect(results.every(r=>r.version===6&&r.notes>0)).toBeTruthy();console.log('Profile benchmark: '+JSON.stringify(results.map(({profile,notes})=>({profile,notes}))));
 });
 
 test('desktop playback shortcuts work in studio and fullscreen, without stealing input keys',async({page})=>{

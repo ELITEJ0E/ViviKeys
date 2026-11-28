@@ -77,3 +77,7 @@ Balanced and Clean run a cancellable worker over the original decoded mono PCM a
 ### Desktop keyboard shortcuts / final accuracy safeguards
 
 Space toggles playback, Left/Right arrows seek five seconds, and seeking is clamped to the track. Works in all studio views and fullscreen. Text entry, menus, dialogs, sliders, modifiers and native button activation are not intercepted. Analysis v5 removes only candidates entirely inside effectively silent PCM intervals in Balanced/Clean; Detailed retains them. Exact duplicate same-pitch onsets are consolidated even if the model marked both as re-strikes. No new acoustic processing or pitch blacklist. Re-analyze saved audio for v5 filtering.
+
+### Analysis v6: recover independently supported missing notes
+
+Balanced/Clean use a secondary, more sensitive candidate extraction from the same model predictions. Candidates absent from the verified primary result are restored only if the original PCM supports a distinct, pitch-specific attack with local spectral prominence; duplicates, silent candidates and ambiguous concurrent harmonics are rejected. Clean primary thresholds are less aggressive than v5. The articulation selector has been removed; the canonical detected notes are used for playback, visualization and export with only same-key duplicate/overlap normalization. Acoustic grand piano renderer and independent release remain unchanged. Re-analyze saved recordings to upgrade the detection. User recordings are not included in the public repository or CI fixtures.

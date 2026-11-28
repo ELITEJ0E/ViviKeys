@@ -53,3 +53,32 @@ export function verifyPitchEvents(notes,samples,rate,profile='balanced',measure=
  }
  return {notes:out,diagnostics};
 }
+
+// Recover overlooked model candidates only if the original waveform independently
+// supports a fresh pitch attack. Avoid inventing notes from an FFT peak alone.
+// Same-pitch continuations and concurrent lower harmonics are not new keys.
+export function recoverPitchEvents(verified,candidates,samples,rate,profile='balanced',measure=measureAttack){
+ const result=verified.notes.map(n=>({...n})),diagnostics={...verified.diagnostics,recovered:0};
+ if(profile==='detailed'||!candidates?.length)return {notes:result,diagnostics};
+ const clean=profile==='clean',byPitch=new Map();
+ function add(n){if(!byPitch.has(n.midi))byPitch.set(n.midi,[]);byPitch.get(n.midi).push(n);}
+ result.forEach(add);
+ for(const c of [...candidates].sort((a,b)=>a.start-b.start||a.midi-b.midi)){
+  if(c.end-c.start<(clean?.075:.05)||c.velocity<(clean?.12:.075))continue;
+  const same=byPitch.get(c.midi)||[];
+  if(same.some(n=>Math.abs(n.start-c.start)<.065||Math.min(n.end,c.end)-Math.max(n.start,c.start)>.025))continue;
+  if(isSilentCandidate(samples,rate,c))continue;
+  const e=measure(samples,rate,c),rise=clean?1.7:1.45;
+  if(e.rise<rise||e.after<(clean?.00025:.00015)||e.prominence<(clean?1.38:1.2))continue;
+  // A newly struck lower note can explain a coincident upper harmonic. Require
+  // stronger model velocity and pitch prominence in that ambiguous case.
+  let harmonic=false;
+  for(const interval of [12,19,24,28,31]){
+   const lower=byPitch.get(c.midi-interval)||[];
+   if(lower.some(n=>Math.abs(n.start-c.start)<.065&&n.velocity>=c.velocity*.9)){harmonic=true;break;}
+  }
+  if(harmonic&&(c.velocity<.65||e.prominence<2.2))continue;
+  const n={...c,retrigger:true,attackRise:Math.min(100,e.rise),recovered:true};add(n);result.push(n);diagnostics.recovered++;
+ }
+ return {notes:result.sort((a,b)=>a.start-b.start||a.midi-b.midi),diagnostics};
+}

@@ -1,5 +1,5 @@
-export const ANALYSIS_VERSION=2;
-export const PROFILES={balanced:{onset:.35,frame:.30,minFrames:6,minDuration:.065,minStrength:.10},clean:{onset:.52,frame:.40,minFrames:8,minDuration:.095,minStrength:.16},detailed:{onset:.25,frame:.25,minFrames:5,minDuration:.035,minStrength:0}};
+export const ANALYSIS_VERSION=3;
+export const PROFILES={balanced:{onset:.45,frame:.30,minFrames:6,minDuration:.065,minStrength:.10,inferOnsets:false,melodia:true,repeatOnset:.48},clean:{onset:.60,frame:.43,minFrames:9,minDuration:.10,minStrength:.19,inferOnsets:false,melodia:false,repeatOnset:.62},detailed:{onset:.25,frame:.25,minFrames:4,minDuration:.035,minStrength:0,inferOnsets:true,melodia:true,repeatOnset:.32}};
 export function refineNotes(notes,profile='balanced'){const p=PROFILES[profile]||PROFILES.balanced,result=[],previous=new Map();for(const note of [...notes].sort((a,b)=>a.start-b.start||a.midi-b.midi)){if(note.end-note.start<p.minDuration||note.velocity<p.minStrength)continue;const n={...note},last=previous.get(n.midi);if(last&&last.end>n.start){if(n.start-last.start<.025){last.end=Math.max(last.end,n.end);last.velocity=Math.max(last.velocity,n.velocity);continue;}last.end=n.start;}result.push(n);previous.set(n.midi,n);}return result.filter(n=>n.end-n.start>=.025);}
 export function keyboardRange(notes,focused){if(!focused||!notes.length)return focused?[48,84]:[21,108];let low=108,high=21;for(const n of notes){low=Math.min(low,n.midi);high=Math.max(high,n.midi);}let lo=Math.max(21,Math.floor(low/12)*12),hi=Math.min(108,Math.floor(high/12)*12+12);if(hi-lo<35){lo=Math.max(21,Math.min(lo,hi-36));lo=Math.max(21,Math.floor(lo/12)*12);hi=Math.min(108,Math.max(hi,lo+36));}while([1,3,6,8,10].includes(lo%12)&&lo>21)lo--;while([1,3,6,8,10].includes(hi%12)&&hi<108)hi++;return [lo,hi];}
 export function notePosition(n,t,hit,ahead){const scale=hit/ahead;return {top:Math.max(0,hit-(n.end-t)*scale),bottom:Math.min(hit,hit-(n.start-t)*scale),active:n.start<=t&&t<n.end};}
@@ -18,4 +18,30 @@ export function portraitKeyboardRange(notes,offset=0){
  let r=best(36);if(r.count/pitches.length<.85)r=best(48);
  const span=r.hi-r.lo,lo=Math.max(21,Math.min(108-span,r.lo+offset*12));
  return [lo,lo+span];
+}
+
+// Basic Pitch predicts onset probability separately from sustained energy.
+// Check a narrow neighborhood of the actual frame, never snap notes to a beat.
+// A contiguous fragment without a new onset is not a second physical attack.
+export function consolidateFrameEvents(events,onsets,profile='balanced'){
+ const p=PROFILES[profile]||PROFILES.balanced,groups=new Map(),out=[];
+ for(const e of events){if(!Number.isFinite(e.startFrame)||!Number.isFinite(e.durationFrames)||e.durationFrames<=0)continue;
+  const col=e.pitchMidi-21;let strength=0,peak=e.startFrame;for(let i=Math.max(0,e.startFrame-2);i<=Math.min(onsets.length-1,e.startFrame+2);i++){const v=onsets[i]?.[col]||0;if(v>strength){strength=v;peak=i;}}
+  const n={...e,onsetConfidence:strength,onsetFrame:peak,retrigger:false};if(!groups.has(n.pitchMidi))groups.set(n.pitchMidi,[]);groups.get(n.pitchMidi).push(n);
+ }
+ for(const group of groups.values()){
+  group.sort((a,b)=>a.startFrame-b.startFrame||b.durationFrames-a.durationFrames);let last=null;
+  for(const n of group){const end=n.startFrame+n.durationFrames;
+   if(last){const prevEnd=last.startFrame+last.durationFrames,gap=n.startFrame-prevEnd,age=n.startFrame-last.startFrame;
+    const newAttack=n.onsetConfidence>=p.repeatOnset&&n.onsetFrame-last.onsetFrame>=3;
+    // For touching fragments, merge only if there is no independent onset
+    // and either a short preceding note or a weak continuation. Preserve rests.
+    if(age>=0&&gap<=1&&gap>=-Math.max(last.durationFrames,n.durationFrames)&&!newAttack&&(age<=12||(n.onsetConfidence<p.repeatOnset*.55&&age<=22))){last.durationFrames=Math.max(prevEnd,end)-last.startFrame;last.amplitude=Math.max(last.amplitude,n.amplitude);continue;}
+    n.retrigger=newAttack;
+    if(prevEnd>n.startFrame)last.durationFrames=Math.max(1,n.startFrame-last.startFrame);
+   }
+   out.push(n);last=n;
+  }
+ }
+ return out.sort((a,b)=>a.startFrame-b.startFrame||a.pitchMidi-b.pitchMidi);
 }

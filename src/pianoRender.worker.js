@@ -1,0 +1,1 @@
+import {renderDecodedPiano} from './pianoRender.js';self.onmessage=({data})=>{try{const buffer=renderDecodedPiano(data.notes,data.duration,data.hand);self.postMessage({buffer},[buffer]);}catch(e){self.postMessage({error:e.message||'Piano rendering failed'});}};

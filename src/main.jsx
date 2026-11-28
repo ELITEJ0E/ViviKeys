@@ -41,7 +41,7 @@ useEffect(()=>{if(audio.current)audio.current.playbackRate=speed;},[speed]);
 useEffect(()=>{
  if(page!=='studio'||!song||busy||rendering||settings||more||edit||deleteSong||scoreImport)return;
  function keydown(e){
-  if(document.querySelector('[role="listbox"],[role="menu"],[role="dialog"],[role="alertdialog"]'))return;
+  if(document.querySelector('[role="listbox"][data-state="open"],[role="menu"][data-state="open"],[role="dialog"][data-state="open"],[role="alertdialog"][data-state="open"]'))return;
   const action=playbackShortcut(e);if(!action)return;
   e.preventDefault();if(action==='toggle')void toggle();
   else if(action==='back'||action==='forward')seek(audio.current.currentTime+(action==='back'?-5:5));

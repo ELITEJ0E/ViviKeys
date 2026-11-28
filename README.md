@@ -29,3 +29,7 @@ Unit checks cover MIDI pitch/range, note normalization, sustain, MusicXML and MI
 ViviKeys uses reusable typed TSX primitives based on Radix UI (the same accessible foundation as shadcn/ui), adapted from JOE-Music's select pattern. Shared buttons, inputs, selects, export menu, slider, switch, progress and dialogs use Midnight Liquid Glass tokens, keyboard focus, reduced-motion support and mobile sheet layouts. Existing application logic remains JSX and the vendored MIR engine remains TypeScript. npm run typecheck checks the new reusable component layer.
 
 Mobile dialogs use a same-URL history entry so browser/device Back dismisses the active sheet without leaving the current view. Drag the handle or title down to dismiss; small gestures snap back, and content remains independently scrollable. The desktop dialog keeps normal keyboard and mouse interactions.
+
+## Score view
+
+Compact desktop workspace and independent scrolling notation viewport, adjustable score zoom, playback cursor mapped to the latest score timestamp not later than the audio playhead, automatic follow while playing and manual browsing while paused. Score notation uses estimated key spelling and dotted durations where possible; original detected timestamps remain unchanged. The pitch benchmark uses known synthesized tones and is not a real-world accuracy guarantee.

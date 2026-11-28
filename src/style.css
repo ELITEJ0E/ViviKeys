@@ -38,3 +38,18 @@ html[data-theme=light]{--vk-menu:#fff;--vk-hover:#1720330a;--vk-focus:#63738e80;
 }
 @keyframes vk-sheet-out{from{transform:translateY(0);opacity:1}to{transform:translateY(100%);opacity:.85}}
 @media(prefers-reduced-motion:reduce){.vk-draggable-sheet,.vk-draggable-sheet[data-state=closed],.vk-overlay[data-state=closed]{transition:none!important;animation:none!important}}
+
+/* Compact score workspace: the toolbar, score viewport and transport do not overlap. */
+.score-mode .workspace{min-height:0;display:flex;flex-direction:column;flex:1}
+.score-mode .score{display:flex;flex-direction:column;min-height:0;flex:1;overflow:hidden;padding:0;margin:0;border-radius:inherit}
+.scorebar{padding:8px 12px;background:var(--surface);color:var(--text);border-bottom:1px solid var(--line);flex:none}
+.score-info{display:flex;flex-direction:column;gap:1px;min-width:0}.score-info strong{font-size:13px}.score-info span{font-size:10px;color:var(--muted)}
+.score-actions{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.scorebar .vk-button{min-height:30px;padding:5px 8px;background:var(--vk-field);color:var(--text);border:1px solid var(--vk-ring);font-size:11px}
+.scorebar .score-follow.active{color:var(--vk-accent);background:#4da3ff18}
+.score-viewport{min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#a5a9b3 transparent;background:#faf9f5;padding:8px 12px;position:relative;outline-offset:-3px}
+.score-host{position:relative;width:100%;max-width:1240px;margin:auto;min-width:0}.score-engraving{position:relative;width:100%;min-height:80px}.score-empty{padding:18px;color:#656976;font-size:13px}
+.score-mode .transport{position:relative;bottom:auto;flex:none}
+@media(min-width:751px){main.score-mode{height:calc(100dvh - 63px);min-height:390px;padding:10px clamp(16px,3vw,40px) 12px;gap:9px;max-width:1600px}.score-mode .import,.score-mode .sections{display:none}.score-mode .track{flex:none;gap:12px}.score-mode .track .album{width:36px;height:36px;border-radius:10px}.score-mode .track h1{font-size:17px}.score-mode .trackinfo p{font-size:10px}.score-mode .stats strong{font-size:13px}.score-mode .stats small{font-size:10px}.score-mode .transport{padding:5px 9px}.score-mode .transport .play{width:36px;height:36px}.score-mode .transport .vk-button{min-height:30px}.score-mode .notice{flex:none}}
+@media(max-width:750px){.score-mode .score-viewport{height:clamp(240px,49dvh,540px);flex:none;padding:5px 4px}.scorebar{gap:6px;padding:8px}.score-info{width:100%}.score-actions{width:100%;justify-content:flex-start}.scorebar .vk-button{min-height:36px}.score-actions .vk-button span{display:none}.score-mode .transport{position:sticky;bottom:calc(69px + env(safe-area-inset-bottom))}}
+@media print{main.score-mode{height:auto!important;display:block;max-width:none;padding:0}.score-mode .workspace,.score-mode .score,.score-viewport{height:auto!important;max-height:none!important;overflow:visible!important;display:block!important;background:#fff!important;padding:0!important}.score-host{max-width:none}.scorebar,[data-score-cursor]{display:none!important}}

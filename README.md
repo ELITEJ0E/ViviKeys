@@ -33,3 +33,7 @@ Mobile dialogs use a same-URL history entry so browser/device Back dismisses the
 ## Score view
 
 Compact desktop workspace and independent scrolling notation viewport, adjustable score zoom, playback cursor mapped to the latest score timestamp not later than the audio playhead, automatic follow while playing and manual browsing while paused. Score notation uses estimated key spelling and dotted durations where possible; original detected timestamps remain unchanged. The pitch benchmark uses known synthesized tones and is not a real-world accuracy guarantee.
+
+## Jianpu (简谱)
+
+The Jianpu tab converts the existing MIDI note events into movable-Do numbered notation, with the relative major used for minor keys (6 is the minor tonic), register dots, accidentals, rests, duration marks, tied continuations and aligned two-hand measures. Optional exact pitch labels, hand filtering, zoom, tap-to-seek, playback highlighting, paused browsing and printing are included. Rhythm is a fixed-tempo sixteenth-note approximation. No lyrics are inferred. The original audio analysis and saved song data are reused.

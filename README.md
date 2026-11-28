@@ -23,3 +23,7 @@ Saved audio and analysis remain in IndexedDB on the device, subject to storage l
 ## Production acceptance
 
 Unit checks cover MIDI pitch/range, note normalization, sustain, MusicXML and MIDI structure. Playwright checks mobile layout, settings, service worker, actual generated WAV transcription and persistent song library. Live provider access, real piano repertoire accuracy, iOS installation, long-track performance and score engraving need manual testing before declaring production ready.
+
+## UI components
+
+ViviKeys uses reusable typed TSX primitives based on Radix UI (the same accessible foundation as shadcn/ui), adapted from JOE-Music's select pattern. Shared buttons, inputs, selects, export menu, slider, switch, progress and dialogs use Midnight Liquid Glass tokens, keyboard focus, reduced-motion support and mobile sheet layouts. Existing application logic remains JSX and the vendored MIR engine remains TypeScript. npm run typecheck checks the new reusable component layer.

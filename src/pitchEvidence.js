@@ -12,11 +12,13 @@ export function measureAttack(samples,rate,n){
  const f=hz(n.midi),span=Math.max(.044,Math.min(.095,9/f)),s=n.start;
  const pre1=pitchEnergy(samples,rate,n.midi,s-span*.65,span),pre2=pitchEnergy(samples,rate,n.midi,s-span*1.45,span);
  const post1=pitchEnergy(samples,rate,n.midi,s+span*.6,span),post2=pitchEnergy(samples,rate,n.midi,s+span*1.3,span);
- const before=Math.max(pre1,pre2),after=Math.max(post1,post2);
+ // The immediate pre-attack window must retain a real quiet gap; a
+ // longer historical window may include the previous physical strike.
+ const before=pre1,after=Math.max(post1,post2);
  const local=Math.max(.075,Math.min(.17,15/f)),center=s+Math.min(.09,Math.max(.025,(n.end-s)*.5));
  const fundamental=pitchEnergy(samples,rate,n.midi,center,local);
  const neighbors=Math.max(pitchEnergy(samples,rate,n.midi-1,center,local),pitchEnergy(samples,rate,n.midi+1,center,local));
- return {before,after,rise:after/Math.max(.000035,before),prominence:fundamental/Math.max(.000035,neighbors),fundamental};
+ return {before,prior:pre2,after,rise:after/Math.max(.000035,before),prominence:fundamental/Math.max(.000035,neighbors),fundamental};
 }
 export const EVIDENCE_PROFILES={
  balanced:{rise:1.25,minAttack:.00012,maxGap:.030,harmonicProminence:1.12,harmonicVelocity:.38},

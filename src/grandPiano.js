@@ -2,7 +2,7 @@
 // The original stereo recording supplies the acoustic space. No added delay.
 export const GRAND_RATE=24000;
 export const ROOTS=Array.from({length:30},(_,i)=>21+i*3);
-export const PIANO_RENDER_VERSION=5;
+export const PIANO_RENDER_VERSION=6;
 const valid=n=>Number.isInteger(n.midi)&&n.midi>=21&&n.midi<=108&&Number.isFinite(n.start)&&Number.isFinite(n.end)&&n.start>=0&&n.end>n.start;
 export function sampleFor(note){const v=Math.max(0,Math.min(1,Number.isFinite(note.velocity)?note.velocity:.55));const layer=v<.35?5:v<.72?10:14,root=Math.max(21,Math.min(108,21+Math.round((note.midi-21)/3)*3));return {layer,root,key:layer+':'+root,velocity:v};}
 export function preparePianoNotes(notes,hand='both',articulation='exact'){
@@ -33,6 +33,14 @@ export function alignSample(left,right,rate=GRAND_RATE){
  return {left:left.slice(onset),right:right?.slice(onset)??null};
 }
 export function neededSamples(notes,hand='both'){const map=new Map();for(const n of preparePianoNotes(notes,hand)){const s=sampleFor(n);map.set(s.key,s);}return [...map.values()];}
+// A lightly pedaled grand: initial damper settling followed by the slower
+// decay of the recorded string. No new attacks or delayed copies.
+export function resonanceEnvelope(midi,elapsed){
+ if(elapsed<=0)return 1;
+ const bass=midi<48,mid=midi<72;
+ const fast=bass?.24:mid?.20:.15,slow=bass?.88:mid?.69:.49;
+ return .76*Math.exp(-elapsed/fast)+.24*Math.exp(-elapsed/slow);
+}
 export function mixGrandPiano(notes,duration,hand,samples,rate=GRAND_RATE){
  if(!Number.isFinite(duration)||duration<=0||duration>900)throw Error('Invalid piano duration');
  const length=Math.max(1,Math.round(duration*rate)),mix=new Float32Array(length*2);
@@ -43,19 +51,19 @@ export function mixGrandPiano(notes,duration,hand,samples,rate=GRAND_RATE){
   // Each key owns its own recorded decay. A note-off gradually damps the
   // string; another pitch never cuts it off. Same-key re-strikes damp the
   // residual tail smoothly without replaying the old hammer transient.
-  const release=Math.max(1,Math.round((n.midi<48?.78:n.midi<72?.65:.50)*rate));
+  const release=Math.max(1,Math.round((n.midi<48?2.6:n.midi<72?2.1:1.6)*rate));
   const untilNext=Number.isFinite(n.nextStart)?Math.max(0,Math.round(n.nextStart*rate)-start):Infinity;
   const sampleCount=Math.floor((Math.min(l.length,r.length)-1)/step);
   const count=Math.min(length-start,hold+release,sampleCount);
   if(count<=0)continue;
-  const gain=.32*(.45+.55*s.velocity),fade=Math.max(1,Math.min(Math.round(rate*.008),Math.floor(count/2)));
+  const gain=.32*(.45+.55*s.velocity);
   const cut=count<hold+release;
   for(let j=0;j<count;j++){
    const x=j*step,k=x|0,q=x-k;
    const attack=Math.min(1,(j+1)/(rate*.002));
-   const damper=j<hold?1:Math.exp(-5*(j-hold)/release);
-   const restrike=j<untilNext?1:Math.exp(-1.8*(j-untilNext)/(rate*.18));
-   const endFade=Math.min(1,(count-1-j)/(cut?fade:Math.max(1,Math.round(rate*.025))));
+   const damper=resonanceEnvelope(n.midi,(j-hold)/rate);
+   const restrike=j<untilNext?1:.20+.80*Math.exp(-(j-untilNext)/(rate*.13));
+   const endFade=Math.min(1,(count-1-j)/Math.max(1,Math.min(Math.round(rate*(cut?.035:.14)),Math.floor(count/2))));
    const a=attack*damper*restrike*endFade*gain,i=(start+j)*2;
    mix[i]+=(l[k]+(l[k+1]-l[k])*q)*a;
    mix[i+1]+=(r[k]+(r[k+1]-r[k])*q)*a;

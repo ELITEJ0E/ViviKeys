@@ -81,3 +81,7 @@ Space toggles playback, Left/Right arrows seek five seconds, and seeking is clam
 ### Analysis v6: recover independently supported missing notes
 
 Balanced/Clean use a secondary, more sensitive candidate extraction from the same model predictions. Candidates absent from the verified primary result are restored only if the original PCM supports a distinct, pitch-specific attack with local spectral prominence; duplicates, silent candidates and ambiguous concurrent harmonics are rejected. Clean primary thresholds are less aggressive than v5. The articulation selector has been removed; the canonical detected notes are used for playback, visualization and export with only same-key duplicate/overlap normalization. Acoustic grand piano renderer and independent release remain unchanged. Re-analyze saved recordings to upgrade the detection. User recordings are not included in the public repository or CI fixtures.
+
+### Acoustic grand piano renderer v6
+
+A two-stage release envelope retains the recorded acoustic string resonance after key release, with faster initial settling and a slower tail. Maximum release windows are 2.6 seconds in the bass, 2.1 in the middle, and 1.6 in the treble, limited by the available sample and shared track duration. Same-key re-strikes reduce the residual voice smoothly rather than cutting it off. No delayed copies, extra notes, or artificial echo. Detection, exports, key timing, and hand selection are unchanged. Reload and select Piano mode to rebuild the audio. Previously rendered score-import Original audio remains unchanged.

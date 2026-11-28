@@ -1,0 +1,1 @@
+import {defineConfig} from 'vite';import react from '@vitejs/plugin-react';export default defineConfig({plugins:[react()],server:{proxy:{'/api/youtube':{target:'https://chord-extractor.joel-tan.prod.page',changeOrigin:true,rewrite:p=>p.replace(/^\/api\/youtube/,'')}}},build:{target:'es2022'}});

@@ -1,0 +1,30 @@
+{
+  "name": "vivikeys",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "predev": "node scripts/model.mjs",
+    "dev": "vite --host 0.0.0.0",
+    "prebuild": "node scripts/model.mjs",
+    "build": "vite build && node scripts/precache.mjs",
+    "preview": "vite preview --host 0.0.0.0",
+    "test": "node --test tests/*.test.mjs",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@spotify/basic-pitch": "1.0.1",
+    "opensheetmusicdisplay": "2.2.1",
+    "react": "19.1.1",
+    "react-dom": "19.1.1",
+    "lucide-react": "0.546.0"
+  },
+  "devDependencies": {
+    "vite": "6.4.1",
+    "@vitejs/plugin-react": "4.7.0",
+    "@playwright/test": "1.56.1"
+  }
+}

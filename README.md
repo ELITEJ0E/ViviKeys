@@ -1,0 +1,25 @@
+# ViviKeys
+
+Every melody. Every note. Every key.
+
+Standalone piano transcription and practice studio, with responsive Midnight Liquid Glass UI, React, Canvas piano roll, editable notes, MusicXML grand staff, MIDI export, playback speed and A/B looping, local IndexedDB library and installable PWA.
+
+## Run
+
+Node 22: npm install; npm run dev. Production: npm test; npm run build; npm run preview. Browser checks: npx playwright install chromium; npm run test:e2e. GitHub Actions runs production checks on main. Vercel: Vite preset, npm run build, dist output. No deployment included.
+
+## Analysis
+
+JOE-Music MIR modules are vendored unchanged from revision 6560dbe217d21643d5abe14e989a13d10cc7efec. Basic Pitch performs polyphonic transcription locally. Notes are approximate, hand assignment is based on register, mixed recordings can include other instruments, sheet rhythm is quantized at estimated fixed tempo. No fabricated chord fallback. Original audio or simple synthesized notes; hand practice uses synthesized notes rather than isolated stems.
+
+## Audio sources
+
+YouTube via existing extractor, public Suno MP3 when accessible, direct HTTPS audio with CORS and local audio uploads. QQ Music and other provider pages require VITE_MEDIA_RESOLVER_API (authorized service accepting POST JSON {url}, returning audio). No universal extraction or access-control bypass. Maximum 100 MB, 10 minutes. Provider availability depends on upstream. No secrets in client env.
+
+## Offline
+
+Saved audio and analysis remain in IndexedDB on the device, subject to storage limits. Production service worker caches app assets and local model. Browser install availability varies. No cloud sync. 
+
+## Production acceptance
+
+Unit checks cover MIDI pitch/range, note normalization, sustain, MusicXML and MIDI structure. Playwright checks mobile layout, settings, service worker, actual generated WAV transcription and persistent song library. Live provider access, real piano repertoire accuracy, iOS installation, long-track performance and score engraving need manual testing before declaring production ready.

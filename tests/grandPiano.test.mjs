@@ -15,3 +15,5 @@ test('sample onset alignment trims encoder silence without changing stereo relat
 
 test('different piano keys ring independently after note-off, with no second hammer transient',()=>{const rate=24000,l=new Float32Array(rate*2).fill(.012),samples={'10:60':{left:l},'10:63':{left:l.map(x=>-x)}};const a=new Int16Array(mixGrandPiano([n(60,0,.15),n(63,.2,.4)],1,'both',samples,rate),44),b=new Int16Array(mixGrandPiano([n(60,0,.15)],1,'both',samples,rate),44);assert.ok(b[Math.round(.3*rate)*2]>0);assert.ok(b[Math.round(.3*rate)*2]<b[Math.round(.16*rate)*2]);assert.ok(Math.abs(a[Math.round(.2*rate)*2]-b[Math.round(.2*rate)*2])<400);assert.equal(b[Math.round(.9*rate)*2],0);});
 test('natural mode retains fast model-confirmed attacks',()=>{const notes=[n(60,0,.07),{...n(60,.07,.15),retrigger:true}];assert.equal(performanceNotes(notes,'audio','natural').length,2);});
+
+test('duplicate model-confirmed simultaneous strikes collapse to one nonzero note',()=>{const notes=[{...n(62,.1,.3),retrigger:true},{...n(62,.1,.5),retrigger:true}];const result=performanceNotes(notes,'audio','exact');assert.equal(result.length,1);assert.equal(result[0].end,.5);});

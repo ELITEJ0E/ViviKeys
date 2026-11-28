@@ -131,5 +131,22 @@ test('detection profile selection actually re-analyzes saved audio and rebuilds 
  await change('Clean (fewer notes)','clean');expect(await audio.evaluate(a=>a.src)).not.toBe(previous);
  await change('Detailed (more notes)','detailed');
  const results=await page.evaluate(async()=>{const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('vivikeys',1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});return new Promise((resolve,reject)=>{const r=db.transaction('songs').objectStore('songs').getAll();r.onsuccess=()=>{db.close();resolve(r.result.filter(s=>s.title.startsWith('Profile benchmark')).map(s=>({id:s.id,profile:s.profile,version:s.version,notes:s.notes.length,hash:s.audioHash})));};r.onerror=()=>reject(r.error);});});
- expect(results.map(r=>r.profile).sort()).toEqual(['balanced','clean','detailed']);expect(new Set(results.map(r=>r.id)).size).toBe(3);expect(new Set(results.map(r=>r.hash)).size).toBe(1);expect(results.every(r=>r.version===4&&r.notes>0)).toBeTruthy();console.log('Profile benchmark: '+JSON.stringify(results.map(({profile,notes})=>({profile,notes}))));
+ expect(results.map(r=>r.profile).sort()).toEqual(['balanced','clean','detailed']);expect(new Set(results.map(r=>r.id)).size).toBe(3);expect(new Set(results.map(r=>r.hash)).size).toBe(1);expect(results.every(r=>r.version===5&&r.notes>0)).toBeTruthy();console.log('Profile benchmark: '+JSON.stringify(results.map(({profile,notes})=>({profile,notes}))));
+});
+
+test('desktop playback shortcuts work in studio and fullscreen, without stealing input keys',async({page})=>{
+ await page.goto('/');
+ // A long silent source with known note data isolates transport behavior.
+ await page.evaluate(async()=>{const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('vivikeys',1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});const rate=8000,b=new ArrayBuffer(44+rate*30*2),v=new DataView(b),str=(i,s)=>{for(let k=0;k<s.length;k++)v.setUint8(i+k,s.charCodeAt(k));};str(0,'RIFF');v.setUint32(4,b.byteLength-8,true);str(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);str(36,'data');v.setUint32(40,b.byteLength-44,true);await new Promise((resolve,reject)=>{const tx=db.transaction('songs','readwrite');tx.objectStore('songs').put({id:'shortcut-test',title:'Shortcut test',created:Date.now(),duration:30,blob:new Blob([b],{type:'audio/wav'}),notes:[{midi:60,start:1,end:2,velocity:.5,hand:'right'}],harmony:{estimatedBpm:120},version:5});tx.oncomplete=resolve;tx.onerror=reject;});db.close();});
+ await page.reload();await page.locator('.topactions').getByRole('button',{name:'Library'}).click();await page.getByText('Shortcut test',{exact:true}).click();
+ const audio=page.locator('audio');await expect.poll(()=>audio.evaluate(a=>a.readyState)).toBeGreaterThan(0);
+ const blur=()=>page.evaluate(()=>document.activeElement?.blur());const position=()=>audio.evaluate(a=>a.currentTime);
+ await blur();await page.keyboard.press('Space');await expect.poll(()=>audio.evaluate(a=>a.paused)).toBe(false);await page.keyboard.press('Space');await expect.poll(()=>audio.evaluate(a=>a.paused)).toBe(true);
+ await audio.evaluate(a=>a.currentTime=10);await page.keyboard.press('ArrowRight');await expect.poll(position).toBeCloseTo(15,1);await page.keyboard.press('ArrowLeft');await expect.poll(position).toBeCloseTo(10,1);
+ await audio.evaluate(a=>a.currentTime=1);await page.keyboard.press('ArrowLeft');await expect.poll(position).toBe(0);
+ await audio.evaluate(a=>a.currentTime=29);await page.keyboard.press('ArrowRight');await expect.poll(position).toBeCloseTo(30,1);
+ await audio.evaluate(a=>a.currentTime=10);
+ const input=page.getByLabel('Music URL');await input.fill('test');await input.focus();await page.keyboard.press('End');await page.keyboard.press('Space');await page.keyboard.press('ArrowLeft');await expect(input).toHaveValue('test ');await expect.poll(position).toBeCloseTo(10,1);
+ const select=page.getByRole('combobox',{name:'Playback speed'});await select.click();await page.keyboard.press('ArrowRight');await expect.poll(position).toBeCloseTo(10,1);await page.keyboard.press('Escape');
+ await page.getByRole('button',{name:'Fullscreen',exact:true}).click();await expect(page.locator('main')).toHaveClass(/immersive/);await blur();await page.keyboard.press('ArrowRight');await expect.poll(position).toBeCloseTo(15,1);await page.keyboard.press('Space');await expect.poll(()=>audio.evaluate(a=>a.paused)).toBe(false);await page.keyboard.press('Space');await expect.poll(()=>audio.evaluate(a=>a.paused)).toBe(true);await page.getByRole('button',{name:'Exit fullscreen'}).click();
 });

@@ -20,18 +20,24 @@ export function measureAttack(samples,rate,n){
  const neighbors=Math.max(pitchEnergy(samples,rate,n.midi-1,center,local),pitchEnergy(samples,rate,n.midi+1,center,local));
  return {before,prior:pre2,after,rise:after/Math.max(.000035,before),prominence:fundamental/Math.max(.000035,neighbors),fundamental};
 }
+export function isSilentCandidate(samples,rate,n){
+ const start=Math.max(0,Math.floor((n.start-.02)*rate)),end=Math.min(samples.length,Math.ceil((n.end+.02)*rate));
+ if(end<=start)return false;
+ for(let i=start;i<end;i++)if(Math.abs(samples[i])>1e-5)return false;
+ return true;
+}
 export const EVIDENCE_PROFILES={
  balanced:{rise:1.25,minAttack:.00012,maxGap:.030,harmonicProminence:1.12,harmonicVelocity:.38},
  clean:{rise:1.55,minAttack:.00018,maxGap:.045,harmonicProminence:1.30,harmonicVelocity:.60}
 };
 export function verifyPitchEvents(notes,samples,rate,profile='balanced',measure=measureAttack){
- if(profile==='detailed')return {notes:notes.map(n=>({...n})),diagnostics:{input:notes.length,merged:0,rejected:0,confirmed:0}};
- const p=EVIDENCE_PROFILES[profile]||EVIDENCE_PROFILES.balanced,ordered=[...notes].sort((a,b)=>a.start-b.start||a.midi-b.midi),groups=new Map(),out=[],diagnostics={input:notes.length,merged:0,rejected:0,confirmed:0};
+ if(profile==='detailed')return {notes:notes.map(n=>({...n})),diagnostics:{input:notes.length,merged:0,rejected:0,confirmed:0,silent:0}};
+ const p=EVIDENCE_PROFILES[profile]||EVIDENCE_PROFILES.balanced,ordered=[...notes].sort((a,b)=>a.start-b.start||a.midi-b.midi),groups=new Map(),out=[],diagnostics={input:notes.length,merged:0,rejected:0,confirmed:0,silent:0};
  // Index lower candidates by pitch; cursors advance as the song progresses.
  const candidates=new Map(),cursors=new Map();for(const n of ordered){if(!candidates.has(n.midi))candidates.set(n.midi,[]);candidates.get(n.midi).push(n);}
  function lowerHarmonic(n){for(const interval of [12,19,24,28,31]){const pitch=n.midi-interval,list=candidates.get(pitch);if(!list)continue;let i=cursors.get(pitch)||0;while(i<list.length&&list[i].end<n.start-.04)i++;cursors.set(pitch,i);for(let j=i;j<list.length&&list[j].start<=n.start+.045;j++){const low=list[j];if(low.end>=n.start-.04&&low.velocity>=n.velocity*.85)return true;}}return false;}
  for(const note of ordered){
-  const n={...note},e=measure(samples,rate,n),last=groups.get(n.midi);
+  const n={...note};if(isSilentCandidate(samples,rate,n)){diagnostics.silent++;continue;}const e=measure(samples,rate,n),last=groups.get(n.midi);
   const hasAttack=e.after>=p.minAttack&&e.rise>=p.rise;
   const contiguous=last&&n.start-last.end<=p.maxGap&&n.start>=last.start;
   // A held pitch may be repeatedly marked by drum/accompaniment pulses.

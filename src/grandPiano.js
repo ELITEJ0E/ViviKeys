@@ -14,10 +14,10 @@ export function preparePianoNotes(notes,hand='both',articulation='exact'){
  const out=[];
  for(const group of groups.values()){
   group.sort((a,b)=>a.start-b.start||b.end-a.end);const unique=[];
-  for(const n of group){const last=unique.at(-1);if(last&&((n.retrigger!==true&&n.start<last.end&&n.start-last.start<=.040+1e-9)||(articulation==='natural'&&n.retrigger!==true&&n.start-last.start<=.100+1e-9&&n.start-last.end<=.012+1e-9))){last.end=Math.max(last.end,n.end);last.velocity=Math.max(last.velocity??.55,n.velocity??.55);continue;}unique.push(n);}
+  for(const n of group){const last=unique.at(-1);if(last&&((Math.abs(n.start-last.start)<1e-7)||(n.retrigger!==true&&n.start<last.end&&n.start-last.start<=.040+1e-9)||(articulation==='natural'&&n.retrigger!==true&&n.start-last.start<=.100+1e-9&&n.start-last.end<=.012+1e-9))){last.end=Math.max(last.end,n.end);last.velocity=Math.max(last.velocity??.55,n.velocity??.55);continue;}unique.push(n);}
   for(let i=0;i<unique.length;i++){const n=unique[i],nextStart=unique[i+1]?.start??Infinity;out.push({...n,end:Math.min(n.end,nextStart),nextStart});}
  }
- return out.sort((a,b)=>a.start-b.start||a.midi-b.midi);
+ return out.filter(n=>n.end>n.start).sort((a,b)=>a.start-b.start||a.midi-b.midi);
 }
 // Canonical performance list: clean the complete recording BEFORE filtering hands.
 // The original notes remain editable and exact articulation is selectable.

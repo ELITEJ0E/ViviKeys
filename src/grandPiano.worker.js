@@ -1,0 +1,1 @@
+import {mixGrandPiano} from './grandPiano.js';self.onmessage=({data})=>{try{const b=mixGrandPiano(data.notes,data.duration,data.hand,data.samples,data.rate,data.room);self.postMessage({buffer:b},[b]);}catch(e){self.postMessage({error:e.message||'Grand piano rendering failed'});}};

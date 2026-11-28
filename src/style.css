@@ -178,3 +178,26 @@ main.immersive .score-actions .vk-button,main.immersive .score-actions .vk-selec
 main.immersive .transport{flex:none;position:relative;bottom:auto}
 @media(orientation:landscape) and (max-height:600px){main.immersive .scorebar{flex-wrap:nowrap;align-items:center}.immersive .score-info{flex:none}.immersive .score-info span{display:none}.immersive .score-actions{width:auto;justify-content:flex-end}}
 @media print{main.immersive,main.immersive.score-mode{position:static;height:auto!important;overflow:visible}main.immersive .score-viewport{height:auto!important;overflow:visible}}
+
+/* Restored collapsible brand header. Compact but comfortable mobile gutters. */
+.header-shell{display:grid;grid-template-rows:1fr;position:sticky;top:0;z-index:4}.header-shell>.top{min-height:0;position:relative}
+.advanced-loop{border:1px solid var(--vk-ring);border-radius:12px;padding:10px 12px}.advanced-loop summary{cursor:pointer;font-size:13px}.advanced-loop small{display:block;margin:10px 0}.advanced-loop .inline{flex-wrap:wrap}.player-extra-sheet{justify-content:space-between}
+@media(max-width:750px){
+ .header-shell{position:sticky;top:0;background:var(--bg);transition:grid-template-rows .22s cubic-bezier(.22,.8,.22,1),opacity .18s;overflow:hidden;grid-template-rows:1fr}
+ .header-shell>.top{padding:8px 14px;min-height:0;overflow:hidden;transition:padding .22s;display:flex}.header-shell>.top .brand img{width:32px;height:32px}.header-shell>.top .brand strong{font-size:21px}
+ .header-shell.header-hidden{grid-template-rows:0fr;opacity:0;pointer-events:none}.header-shell.header-hidden>.top{padding-top:0;padding-bottom:0;border-bottom:0;visibility:hidden}
+ main.roll-mode.has-song,main.score-mode.has-song{height:calc(100dvh - 112px - env(safe-area-inset-bottom));padding:10px 12px 5px;gap:9px}
+ main.roll-mode.has-song.header-collapsed,main.score-mode.has-song.header-collapsed{height:calc(100dvh - 58px - env(safe-area-inset-bottom))}
+ main.roll-mode.has-song.import-expanded,main.score-mode.has-song.import-expanded{height:auto;min-height:calc(100dvh - 112px);padding-bottom:65px}
+ main.roll-mode.has-song .workspace{border-radius:15px}.roll-mode .workbar{padding:6px 9px}.roll-mode .workbar.sub{padding:5px 9px}
+ .transport,.score-mode .transport{padding:6px 9px;gap:3px 7px;border-radius:16px;grid-template-columns:minmax(0,1fr) auto auto auto}
+ .transport .desktop-player-extras{display:flex;grid-row:3;grid-column:3;align-items:center}
+ .transport .desktop-player-extras>button[aria-label=Loop]{display:inline-flex;min-width:36px;min-height:34px;padding:5px}
+ .transport .controls{justify-content:center;gap:6px}.transport .controls .play,.score-mode .transport .controls .play{width:37px;height:37px}
+ .transport .player-more{min-width:33px;min-height:34px}
+ .bottom{left:12px;right:12px}
+}
+@media(max-width:750px) and (prefers-reduced-motion:reduce){.header-shell,.header-shell>.top{transition:none}}
+main.immersive.roll-mode.has-song,main.immersive.score-mode.has-song,main.immersive.roll-mode.has-song.header-collapsed,main.immersive.score-mode.has-song.header-collapsed{height:100dvh;padding:5px max(5px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(5px,env(safe-area-inset-left));gap:5px}
+@media(orientation:landscape) and (max-height:600px){main.immersive .transport .desktop-player-extras{display:flex;order:4}main.immersive .transport .player-more{order:5}}
+@media print{.header-shell{display:none!important}}

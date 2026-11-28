@@ -7,9 +7,9 @@
     "node": ">=22"
   },
   "scripts": {
-    "predev": "node scripts/model.mjs",
+    "predev": "node scripts/model.mjs && node scripts/grand-piano.mjs",
     "dev": "vite --host 0.0.0.0",
-    "prebuild": "node scripts/model.mjs",
+    "prebuild": "node scripts/model.mjs && node scripts/grand-piano.mjs",
     "build": "vite build && node scripts/precache.mjs",
     "preview": "vite preview --host 0.0.0.0",
     "test": "node --test tests/*.test.mjs",
@@ -29,7 +29,10 @@
     "@radix-ui/react-switch": "^1.2.6",
     "@radix-ui/react-dropdown-menu": "^2.1.16",
     "@radix-ui/react-progress": "^1.1.7",
-    "clsx": "^2.1.1"
+    "clsx": "^2.1.1",
+    "@audio-samples/piano-mp3-velocity5": "1.0.5",
+    "@audio-samples/piano-mp3-velocity10": "1.0.5",
+    "@audio-samples/piano-mp3-velocity14": "1.0.5"
   },
   "devDependencies": {
     "vite": "6.4.1",

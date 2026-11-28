@@ -76,12 +76,4 @@ export async function recognizeImage(file,apiKey,signal){
 }
 // Locally render a piano-like additive instrument into an ordinary WAV. No
 // audio download or external soundfont is required; this is not a sampled piano.
-export async function renderPiano(notes,duration,signal,onProgress=()=>{}){
- const rate=22050,length=Math.ceil((duration+.18)*rate),mix=new Float32Array(length);
- for(let j=0;j<notes.length;j++){if(signal?.aborted)throw new DOMException('Cancelled','AbortError');const n=notes[j],start=Math.round(n.start*rate),hold=Math.max(1,Math.round((n.end-n.start)*rate)),tail=Math.min(length-start,hold+Math.round(.16*rate)),hz=440*2**((n.midi-69)/12),amp=(n.velocity||.72)*.22;
-  const partials=[1,2,3,4,6].filter(k=>k*hz<rate*.47).map((k,i)=>{const w=2*Math.PI*hz*k/rate;return {s:0,c:1,si:Math.sin(w),co:Math.cos(w),a:[1,.44,.23,.12,.045][i],decay:Math.exp(-(1.1+i*.8+hz/2000)/rate)};});
-  for(let i=0;i<tail;i++){let value=0;for(const p of partials){value+=p.s*p.a;const next=p.s*p.co+p.c*p.si;p.c=p.c*p.co-p.s*p.si;p.s=next;p.a*=p.decay;}const attack=Math.min(1,i/(rate*.006)),release=i<hold?1:Math.max(0,1-(i-hold)/(rate*.16));mix[start+i]+=value*amp*attack*release;}
-  if(j%20===0){onProgress(Math.round(100*j/notes.length));await new Promise(r=>setTimeout(r,0));}
- }
- let peak=.001;for(const x of mix)peak=Math.max(peak,Math.abs(x));const buffer=new ArrayBuffer(44+length*2),v=new DataView(buffer),str=(o,s)=>[...s].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));str(0,'RIFF');v.setUint32(4,buffer.byteLength-8,true);str(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);str(36,'data');v.setUint32(40,length*2,true);for(let i=0;i<length;i++)v.setInt16(44+i*2,Math.round(mix[i]/Math.max(1,peak)*30000),true);onProgress(100);return new Blob([buffer],{type:'audio/wav'});
-}
+export async function renderPiano(notes,duration,signal,onProgress=()=>{}){const {renderGrandPiano}=await import('./grandPianoAudio.js');return renderGrandPiano(notes,duration,'both',signal,onProgress);}

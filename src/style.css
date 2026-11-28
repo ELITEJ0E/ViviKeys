@@ -19,3 +19,22 @@ html[data-theme=light]{--vk-menu:#fff;--vk-hover:#1720330a;--vk-focus:#63738e80;
 @keyframes vk-pop{from{opacity:0;transform:translateY(-3px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}@keyframes vk-fade{from{opacity:0}to{opacity:1}}@keyframes vk-modal-in{from{opacity:0;transform:translate(-50%,-47%) scale(.985)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
 @media(max-width:750px){.vk-modal{top:auto;bottom:0;left:0;transform:none;width:100%;max-height:85dvh;border-radius:24px 24px 0 0;padding:21px 18px calc(22px + env(safe-area-inset-bottom));animation:vk-sheet-in .22s cubic-bezier(.2,.8,.2,1)}.vk-modal:before{content:"";width:32px;height:4px;background:var(--muted);opacity:.35;border-radius:8px;align-self:center;margin-top:-10px}.vk-confirm{bottom:0}.vk-option{min-height:42px}.transport .vk-select,.transport .vk-export{min-height:32px;padding:5px 7px;min-width:0}.transport .vk-export span{display:none}.transport .vk-export svg:last-child{display:none}.workbar .vk-select{max-width:130px}.vk-slider{height:32px}.vk-slider-thumb{width:15px;height:15px}.vk-modal .vk-button{min-height:42px}.vk-modal .vk-close{min-height:32px}.top .vk-button,.bottom .vk-button{min-height:44px}.import .vk-input{font-size:16px}.search .vk-input{font-size:16px}.vk-modal .vk-input[type=number]{font-size:16px}}
 @keyframes vk-sheet-in{from{transform:translateY(18px);opacity:0}to{transform:translateY(0);opacity:1}}@media(prefers-reduced-motion:reduce){.vk-button,.vk-modal,.vk-overlay,.vk-popover,.vk-switch-thumb,.vk-slider-thumb,.vk-progress>div{animation:none!important;transition:none!important}}
+
+/* Mobile sheet: real grab surface, independent drag translation, normal content scroll. */
+.vk-sheet-handle{display:none}
+.vk-draggable-sheet[data-state=closed]{animation:vk-dialog-out .16s ease both;pointer-events:none}
+.vk-overlay[data-state=closed]{animation:vk-overlay-out .18s ease both;pointer-events:none}
+@keyframes vk-dialog-out{from{opacity:1}to{opacity:0;transform:translate(-50%,-47%) scale(.985)}}
+@keyframes vk-overlay-out{from{opacity:1}to{opacity:0}}
+@media(max-width:750px){
+ .vk-draggable-sheet{padding-top:5px;translate:0 var(--vk-sheet-offset,0px);transition:translate .24s cubic-bezier(.22,.8,.22,1);overscroll-behavior:contain}
+ .vk-draggable-sheet:before{display:none}
+ .vk-sheet-grab-zone{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;flex-shrink:0}
+ .vk-sheet-handle{display:flex;align-items:center;justify-content:center;height:25px;width:100%}
+ .vk-sheet-handle span{height:4px;width:36px;border-radius:99px;background:var(--muted);opacity:.42}
+ .vk-draggable-sheet[data-dragging=true]{transition:none}
+ .vk-draggable-sheet[data-dragging=true] .vk-sheet-grab-zone{cursor:grabbing}
+ .vk-draggable-sheet[data-state=closed]{animation:vk-sheet-out .22s cubic-bezier(.3,.7,.3,1) both}
+}
+@keyframes vk-sheet-out{from{transform:translateY(0);opacity:1}to{transform:translateY(100%);opacity:.85}}
+@media(prefers-reduced-motion:reduce){.vk-draggable-sheet,.vk-draggable-sheet[data-state=closed],.vk-overlay[data-state=closed]{transition:none!important;animation:none!important}}

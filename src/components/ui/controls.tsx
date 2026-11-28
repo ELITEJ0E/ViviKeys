@@ -37,5 +37,83 @@ export function Range({min=0,max,step=.01,value,disabled,onChange,'aria-label':l
 export function Toggle({checked,onChange,'aria-label':label}:{checked:boolean;onChange:(v:boolean)=>void;'aria-label':string}){return <Switch.Root className="vk-switch" aria-label={label} checked={checked} onCheckedChange={onChange}><Switch.Thumb className="vk-switch-thumb"/></Switch.Root>;}
 export function ProgressBar({value}:{value:number}){return <Progress.Root className="vk-progress" aria-label="Analysis progress" value={value}><Progress.Indicator style={{transform:'translateX(-'+(100-value)+'%)'}}/></Progress.Root>;}
 type ModalProps={open:boolean;onClose:()=>void;title:string;description?:string;children:React.ReactNode};
-export function Modal({open,onClose,title,description,children}:ModalProps){const previous=React.useRef<HTMLElement|null>(null);return <Dialog.Root open={open} onOpenChange={v=>{if(!v)onClose();}}><Dialog.Portal container={portalContainer()}><Dialog.Overlay className="vk-overlay"/><Dialog.Content className="vk-modal" onOpenAutoFocus={()=>{previous.current=document.activeElement as HTMLElement;}} onCloseAutoFocus={e=>{e.preventDefault();previous.current?.focus();}} aria-describedby={description?undefined:undefined}><div className="vk-modal-header"><Dialog.Title>{title}</Dialog.Title><Dialog.Close asChild><Button className="vk-close" aria-label={'Close '+title.toLowerCase()}><X size={18}/></Button></Dialog.Close></div>{description&&<Dialog.Description className="vk-description">{description}</Dialog.Description>}{children}</Dialog.Content></Dialog.Portal></Dialog.Root>;}
+
+// One same-URL history entry per open modal. Back consumes the entry, rather
+// than navigating away from the current studio or library. Forward entries
+// are deliberately not used to reopen a dismissed transient dialog.
+const MODAL_HISTORY_KEY='__vivikeysModal';
+function useModalHistory(open:boolean,onClose:()=>void){
+ const close=React.useRef(onClose);close.current=onClose;
+ const token=React.useRef<string|null>(null),closing=React.useRef(false);
+ React.useLayoutEffect(()=>{
+  if(!open)return;
+  const id=crypto.randomUUID();token.current=id;closing.current=false;
+  const state=history.state;
+  try{history.pushState({...((state&&typeof state==='object')?state:{}),[MODAL_HISTORY_KEY]:id},'',location.href);}
+  catch{token.current=null;return;}
+  const pop=(event:PopStateEvent)=>{
+   if(event.state?.[MODAL_HISTORY_KEY]===id)return;
+   token.current=null;closing.current=false;close.current();
+  };
+  window.addEventListener('popstate',pop);
+  return()=>{
+   window.removeEventListener('popstate',pop);
+   // Parent-driven closes (e.g. saving a note or installing the app) also
+   // consume the entry; never step back from an unrelated history entry.
+   if(token.current===id&&history.state?.[MODAL_HISTORY_KEY]===id&&!closing.current)history.back();
+   token.current=null;closing.current=false;
+  };
+ },[open]);
+ return React.useCallback(()=>{
+  if(closing.current)return;
+  if(token.current&&history.state?.[MODAL_HISTORY_KEY]===token.current){
+   closing.current=true;history.back();
+  }else{close.current();}
+ },[]);
+}
+type Drag={pointerId:number;startY:number;started:number;distance:number};
+export function Modal({open,onClose,title,description,children}:ModalProps){
+ const previous=React.useRef<HTMLElement|null>(null);
+ const requestClose=useModalHistory(open,onClose);
+ const [offset,setOffset]=React.useState(0),[dragging,setDragging]=React.useState(false);
+ const drag=React.useRef<Drag|null>(null);
+ const content=React.useRef<HTMLDivElement|null>(null);
+ React.useLayoutEffect(()=>{if(open){setOffset(0);setDragging(false);drag.current=null;}},[open]);
+ function begin(e:React.PointerEvent<HTMLDivElement>){
+  if(!window.matchMedia('(max-width:750px)').matches||!e.isPrimary||e.button!==0||drag.current||(e.target as HTMLElement).closest('button,input,select,a,[role=combobox]'))return;
+  drag.current={pointerId:e.pointerId,startY:e.clientY,started:performance.now(),distance:0};
+  e.currentTarget.setPointerCapture(e.pointerId);setDragging(true);
+ }
+ function move(e:React.PointerEvent<HTMLDivElement>){
+  const d=drag.current;if(!d||d.pointerId!==e.pointerId)return;
+  d.distance=Math.max(0,e.clientY-d.startY);setOffset(d.distance);
+ }
+ function finish(e:React.PointerEvent<HTMLDivElement>,cancel=false){
+  const d=drag.current;if(!d||d.pointerId!==e.pointerId)return;
+  drag.current=null;setDragging(false);
+  const distance=Math.max(0,e.clientY-d.startY,d.distance);
+  const velocity=distance/Math.max(1,performance.now()-d.started);
+  const threshold=Math.min(120,Math.max(70,(content.current?.offsetHeight||400)*.24));
+  if(!cancel&&(distance>=threshold||(distance>=36&&velocity>=.65))){
+   setOffset(distance);requestClose();
+  }else setOffset(0);
+ }
+ return <Dialog.Root open={open} onOpenChange={v=>{if(!v)requestClose();}}>
+  <Dialog.Portal container={portalContainer()}>
+   <Dialog.Overlay className="vk-overlay"/>
+   <Dialog.Content ref={content} className="vk-modal vk-draggable-sheet"
+    data-dragging={dragging?'true':undefined}
+    style={{'--vk-sheet-offset':offset+'px'} as React.CSSProperties}
+    onOpenAutoFocus={()=>{previous.current=document.activeElement as HTMLElement;}}
+    onCloseAutoFocus={e=>{e.preventDefault();previous.current?.focus({preventScroll:true});}}
+    {...(!description?{'aria-describedby':undefined}:{})}>
+    <div className="vk-sheet-grab-zone" onPointerDown={begin} onPointerMove={move} onPointerUp={e=>finish(e)} onPointerCancel={e=>finish(e,true)} onLostPointerCapture={e=>finish(e,true)}>
+     <div className="vk-sheet-handle" data-testid="sheet-drag-handle" aria-hidden="true"><span/></div>
+     <div className="vk-modal-header"><Dialog.Title>{title}</Dialog.Title><Dialog.Close asChild><Button className="vk-close" aria-label={'Close '+title.toLowerCase()}><X size={18}/></Button></Dialog.Close></div>
+    </div>
+    {description&&<Dialog.Description className="vk-description">{description}</Dialog.Description>}{children}
+   </Dialog.Content>
+  </Dialog.Portal>
+ </Dialog.Root>;
+}
 export function Confirm({open,onClose,onConfirm,title,description}:{open:boolean;onClose:()=>void;onConfirm:()=>void;title:string;description:string}){return <AlertDialog.Root open={open} onOpenChange={v=>{if(!v)onClose();}}><AlertDialog.Portal container={portalContainer()}><AlertDialog.Overlay className="vk-overlay"/><AlertDialog.Content className="vk-modal vk-confirm"><AlertDialog.Title>{title}</AlertDialog.Title><AlertDialog.Description className="vk-description">{description}</AlertDialog.Description><div className="vk-modal-footer"><AlertDialog.Cancel asChild><Button>Cancel</Button></AlertDialog.Cancel><AlertDialog.Action asChild><Button className="vk-danger" onClick={onConfirm}>Delete</Button></AlertDialog.Action></div></AlertDialog.Content></AlertDialog.Portal></AlertDialog.Root>;}

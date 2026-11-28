@@ -7,3 +7,15 @@ export function notePosition(n,t,hit,ahead){const scale=hit/ahead;return {top:Ma
 // Three-octave view centered on the song's typical register. Manual octave
 // changes preserve a fixed pitch-to-x mapping until the user moves the range.
 export function zoomKeyboardRange(notes,offset=0){const pitches=notes.map(n=>n.midi).sort((a,b)=>a-b),center=pitches.length?pitches[Math.floor(pitches.length/2)]:60;const lo=Math.max(21,Math.min(72,Math.floor((center-18)/12)*12+12*offset));return [lo,Math.min(108,lo+36)];}
+
+/** Fixed, activity-centered portrait range. Widen to four octaves if three
+ * would hide too many detected notes. Never move keys automatically mid-song. */
+export function portraitKeyboardRange(notes,offset=0){
+ const pitches=notes.map(n=>n.midi).filter(m=>Number.isInteger(m)&&m>=21&&m<=108).sort((a,b)=>a-b);
+ if(!pitches.length)return zoomKeyboardRange([],offset);
+ const median=pitches[Math.floor(pitches.length/2)];
+ function best(span){let result=null;for(const lo of [21,24,36,48,60,72,84].filter(v=>v+span<=108)){const hi=lo+span,count=pitches.reduce((sum,p)=>sum+(p>=lo&&p<=hi?1:0),0),distance=Math.abs((lo+hi)/2-median);if(!result||count>result.count||(count===result.count&&distance<result.distance))result={lo,hi,count,distance};}return result;}
+ let r=best(36);if(r.count/pitches.length<.85)r=best(48);
+ const span=r.hi-r.lo,lo=Math.max(21,Math.min(108-span,r.lo+offset*12));
+ return [lo,lo+span];
+}

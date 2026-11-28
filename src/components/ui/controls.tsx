@@ -1,12 +1,11 @@
 import * as React from 'react';
-import * as Select from '@radix-ui/react-select';
 import * as Dialog from '@radix-ui/react-dialog';
 import * as AlertDialog from '@radix-ui/react-alert-dialog';
 import * as Slider from '@radix-ui/react-slider';
 import * as Switch from '@radix-ui/react-switch';
 import * as Dropdown from '@radix-ui/react-dropdown-menu';
 import * as Progress from '@radix-ui/react-progress';
-import {Check,ChevronDown,ChevronUp,Download,X} from 'lucide-react';
+import {Check,ChevronDown,Download,X} from 'lucide-react';
 import {clsx} from 'clsx';
 
 // Adapted from JOE-Music's Radix Select primitives; styled for ViviKeys.
@@ -19,19 +18,22 @@ Input.displayName='Input';
 type Option=React.ReactElement<{value:string|number;children:React.ReactNode;disabled?:boolean}>;
 type SelectProps={value:string|number;onChange:(event:{target:{value:string}})=>void|Promise<void>;children:React.ReactNode;disabled?:boolean;'aria-label':string;className?:string};
 function portalContainer(){return typeof document==='undefined'?undefined:document.fullscreenElement as HTMLElement|null||undefined;}
+// Non-modal Radix menu: unlike modal Select, the trigger stays interactive
+// while the menu is open, so a second touch/mouse press reliably toggles it.
 export function SelectField({value,onChange,children,disabled,'aria-label':label,className}:SelectProps){
  const options=React.Children.toArray(children).filter(React.isValidElement) as Option[];
- return <Select.Root value={String(value)} onValueChange={v=>void onChange({target:{value:v}})} disabled={disabled}>
-  <Select.Trigger aria-label={label} className={clsx('vk-button vk-select',className)}><Select.Value/><Select.Icon asChild><ChevronDown size={14}/></Select.Icon></Select.Trigger>
-  <Select.Portal container={portalContainer()}><Select.Content className="vk-popover" position="popper" sideOffset={7} align="end" collisionPadding={10}>
-   <Select.ScrollUpButton className="vk-scroll"><ChevronUp size={14}/></Select.ScrollUpButton><Select.Viewport className="vk-options">
-    {options.map(o=><Select.Item key={String(o.props.value)} value={String(o.props.value)} disabled={o.props.disabled} className="vk-option"><Select.ItemText>{o.props.children}</Select.ItemText><Select.ItemIndicator className="vk-check"><Check size={15}/></Select.ItemIndicator></Select.Item>)}
-   </Select.Viewport><Select.ScrollDownButton className="vk-scroll"><ChevronDown size={14}/></Select.ScrollDownButton>
-  </Select.Content></Select.Portal>
- </Select.Root>;
+ const [open,setOpen]=React.useState(false),selected=options.find(o=>String(o.props.value)===String(value));
+ return <Dropdown.Root modal={false} open={open} onOpenChange={setOpen}>
+  <Dropdown.Trigger asChild><Button role="combobox" aria-label={label} aria-haspopup="listbox" aria-expanded={open} disabled={disabled} className={clsx('vk-button vk-select',className)}><span>{selected?.props.children??String(value)}</span><ChevronDown size={14}/></Button></Dropdown.Trigger>
+  <Dropdown.Portal container={portalContainer()}><Dropdown.Content role="listbox" aria-label={label} className="vk-popover vk-options vk-select-menu" align="end" sideOffset={7} collisionPadding={10}>
+   <Dropdown.RadioGroup value={String(value)} onValueChange={v=>{void onChange({target:{value:v}});setOpen(false);}}>
+    {options.map(o=><Dropdown.RadioItem key={String(o.props.value)} value={String(o.props.value)} disabled={o.props.disabled} role="option" aria-selected={String(o.props.value)===String(value)} className="vk-option" onSelect={()=>setOpen(false)}><span>{o.props.children}</span><Dropdown.ItemIndicator className="vk-check"><Check size={15}/></Dropdown.ItemIndicator></Dropdown.RadioItem>)}
+   </Dropdown.RadioGroup>
+  </Dropdown.Content></Dropdown.Portal>
+ </Dropdown.Root>;
 }
 type MenuProps={disabled?:boolean;onSelect:(v:'midi'|'xml')=>void};
-export function ExportMenu({disabled,onSelect}:MenuProps){return <Dropdown.Root><Dropdown.Trigger asChild><Button disabled={disabled} aria-label="Export transcription" className="vk-export"><Download size={15}/><span>Export</span><ChevronDown size={13}/></Button></Dropdown.Trigger><Dropdown.Portal container={portalContainer()}><Dropdown.Content className="vk-popover vk-options" align="end" sideOffset={7} collisionPadding={10}><Dropdown.Label className="vk-menu-label">Download transcription</Dropdown.Label><Dropdown.Item className="vk-option" onSelect={()=>onSelect('midi')}>MIDI file <span className="vk-extension">.mid</span></Dropdown.Item><Dropdown.Item className="vk-option" onSelect={()=>onSelect('xml')}>Sheet music <span className="vk-extension">.musicxml</span></Dropdown.Item></Dropdown.Content></Dropdown.Portal></Dropdown.Root>;}
+export function ExportMenu({disabled,onSelect}:MenuProps){return <Dropdown.Root modal={false}><Dropdown.Trigger asChild><Button disabled={disabled} aria-label="Export transcription" className="vk-export"><Download size={15}/><span>Export</span><ChevronDown size={13}/></Button></Dropdown.Trigger><Dropdown.Portal container={portalContainer()}><Dropdown.Content className="vk-popover vk-options" align="end" sideOffset={7} collisionPadding={10}><Dropdown.Label className="vk-menu-label">Download transcription</Dropdown.Label><Dropdown.Item className="vk-option" onSelect={()=>onSelect('midi')}>MIDI file <span className="vk-extension">.mid</span></Dropdown.Item><Dropdown.Item className="vk-option" onSelect={()=>onSelect('xml')}>Sheet music <span className="vk-extension">.musicxml</span></Dropdown.Item></Dropdown.Content></Dropdown.Portal></Dropdown.Root>;}
 type RangeProps={min?:number;max:number;step?:number;value:number;disabled?:boolean;onChange:(v:number)=>void;'aria-label':string};
 export function Range({min=0,max,step=.01,value,disabled,onChange,'aria-label':label}:RangeProps){return <Slider.Root className="vk-slider" min={min} max={max} step={step} value={[value]} disabled={disabled} onValueChange={v=>onChange(v[0])}><Slider.Track className="vk-slider-track"><Slider.Range className="vk-slider-range"/></Slider.Track><Slider.Thumb aria-label={label} className="vk-slider-thumb"/></Slider.Root>;}
 export function Toggle({checked,onChange,'aria-label':label}:{checked:boolean;onChange:(v:boolean)=>void;'aria-label':string}){return <Switch.Root className="vk-switch" aria-label={label} checked={checked} onCheckedChange={onChange}><Switch.Thumb className="vk-switch-thumb"/></Switch.Root>;}

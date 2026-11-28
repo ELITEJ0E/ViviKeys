@@ -73,3 +73,23 @@ test('QQ share message imports available audio and identifies a partial track',a
  await page.locator('.mobile').getByRole('button',{name:'Notes',exact:true}).click();await expect(page.locator('tbody tr').first()).toBeVisible();
  await expect(piano).toBeVisible();await expect(piano).toHaveAttribute('aria-pressed','true');await page.locator('.mobile').getByRole('button',{name:'Piano Roll',exact:true}).click();await page.getByRole('button',{name:'Fullscreen',exact:true}).click();await expect(page.locator('main')).toHaveClass(/immersive/);await page.setViewportSize({width:844,height:390});await expect(page.getByRole('button',{name:'Landscape orientation'})).toBeVisible();await expect.poll(async()=>{const c=await page.locator('canvas').boundingBox(),p=await page.locator('.transport').boundingBox();return c.width>600&&c.height>100&&c.y+c.height<=p.y+1;}).toBeTruthy();await expect(page.getByRole('button',{name:'Play',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Back 5 seconds'})).toBeVisible();await expect(page.getByRole('button',{name:'Forward 5 seconds'})).toBeVisible();await page.getByRole('button',{name:'Exit fullscreen'}).click();await expect(page.locator('main')).not.toHaveClass(/immersive/);await page.setViewportSize({width:390,height:844});await expect(page.getByLabel('Music URL')).toBeHidden();await page.getByRole('button',{name:'Import another song'}).click();await expect(page.getByLabel('Music URL')).toBeVisible();await page.getByRole('button',{name:'Hide import controls'}).click();await expect(page.getByLabel('Music URL')).toBeHidden();await page.getByRole('combobox',{name:'Keyboard range'}).click();await page.getByRole('option',{name:'3 octaves'}).click();await expect.poll(async()=>{const [lo,hi]=(await page.locator('canvas').getAttribute('data-range')).split(':').map(Number);return hi-lo<=36;}).toBeTruthy();await expect.poll(async()=>{const c=await page.locator('canvas').boundingBox(),p=await page.locator('.transport').boundingBox();return c.width>350&&c.y+c.height<=p.y+1&&p.height<115;}).toBeTruthy();
 });
+
+test('portrait auto range, shared fullscreen and repeated dropdown taps',async({browser})=>{
+ const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+ const page=await context.newPage();await page.goto('/');
+ const select=page.getByRole('combobox',{name:'Keyboard range'}),menu=page.getByRole('listbox',{name:'Keyboard range'});
+ await select.tap();await expect(menu).toBeVisible();await select.tap();await expect(menu).toHaveCount(0);
+ await select.tap();await page.getByRole('option',{name:'Auto range',exact:true}).tap();await expect(menu).toHaveCount(0);
+ await select.tap();await page.getByRole('option',{name:'88 keys',exact:true}).tap();await expect.poll(()=>page.locator('canvas').getAttribute('data-range')).toBe('21:108');
+ await select.tap();await page.getByRole('option',{name:'Auto range',exact:true}).tap();await expect.poll(async()=>{const [lo,hi]=(await page.locator('canvas').getAttribute('data-range')).split(':').map(Number);return hi-lo<=48;}).toBeTruthy();
+ await expect(page.getByRole('button',{name:'Lower octave'})).toBeVisible();
+ await select.tap();await page.locator('.trackinfo').tap();await expect(menu).toHaveCount(0);
+ for(const [view,selector] of [['Piano Roll','.roll-canvas'],['Sheet Music','.score-viewport'],['Jianpu','.jp-viewport'],['Notes','.tablewrap']]){
+  await page.locator('.mobile').getByRole('button',{name:view,exact:true}).tap();
+  await page.getByRole('button',{name:'Fullscreen',exact:true}).tap();await expect(page.locator('main')).toHaveClass(/immersive/);
+  await expect(page.getByRole('button',{name:'Play',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Back 5 seconds'})).toBeVisible();
+  await expect.poll(async()=>{const v=await page.locator(selector).boundingBox(),p=await page.locator('.transport').boundingBox();return !!v&&!!p&&v.width>300&&v.y+v.height<=p.y+1;}).toBeTruthy();
+  await page.getByRole('button',{name:'Exit fullscreen'}).tap();await expect(page.locator('main')).not.toHaveClass(/immersive/);
+ }
+ await context.close();
+});

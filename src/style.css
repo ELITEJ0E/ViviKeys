@@ -153,3 +153,28 @@ main.immersive .roll-canvas{flex:1 1 0!important;height:auto!important;min-heigh
  .transport .desktop-player-extras>button[aria-label="Clear loop markers"]{min-width:20px}
  .transport .controls{gap:0}.transport .controls .vk-button{min-width:25px;padding:3px}.transport .controls .play{padding:0}
 }
+
+/* Portrait keyboard and universal immersive workspace. */
+.octave-controls{display:flex;align-items:center;gap:2px}.auto-octave-controls{display:none}
+.vk-select-menu{min-width:max(132px,var(--radix-dropdown-menu-trigger-width,0px));max-height:var(--radix-dropdown-menu-content-available-height,60dvh);overflow-y:auto;overscroll-behavior:contain;transform-origin:var(--radix-dropdown-menu-content-transform-origin)}
+@media(max-width:750px) and (orientation:portrait){
+ .auto-octave-controls{display:flex}
+ main.roll-mode.has-song{padding-left:4px;padding-right:4px}
+ .roll-mode .workspace{padding:0;border-radius:10px}
+ .roll-mode .workbar .inline{margin-left:auto;gap:2px}
+ .roll-mode .workbar .inline .vk-button{min-width:27px;padding:4px}
+ .roll-mode .workbar .vk-select{max-width:112px;padding:4px 6px}
+ .roll-mode .legend{gap:4px;white-space:nowrap;font-size:9px}
+}
+@media(max-width:380px) and (orientation:portrait){.roll-mode .workbar:first-child{gap:3px}.roll-mode .workbar .inline{margin-left:auto}.roll-mode .workbar .vk-select{max-width:100px}.roll-mode .workbar .inline .vk-button{min-width:25px;padding:3px}}
+main.immersive,main.immersive.score-mode,main.immersive.score-mode.has-song,main.immersive.score-mode.has-song.import-expanded,main.immersive.notes-mode{position:fixed;inset:0;height:100dvh;min-height:0;max-width:none;width:100%;padding:5px max(5px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(5px,env(safe-area-inset-left));gap:5px;overflow:hidden}
+main.immersive .workspace{display:flex;flex-direction:column;flex:1 1 0!important;min-height:0;overflow:hidden}
+main.immersive .score{display:flex;flex-direction:column;flex:1 1 0;min-height:0;overflow:hidden;margin:0;padding:0}
+main.immersive .score-viewport{flex:1 1 0!important;min-height:0;height:0!important;max-height:none;overflow:auto}
+main.immersive .notes{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden}
+main.immersive .notes .tablewrap{flex:1 1 0;min-height:0;max-height:none;overflow:auto}
+main.immersive .scorebar{flex:none;padding:4px 7px;gap:4px}
+main.immersive .score-actions .vk-button,main.immersive .score-actions .vk-select{min-height:30px;padding:4px 6px}
+main.immersive .transport{flex:none;position:relative;bottom:auto}
+@media(orientation:landscape) and (max-height:600px){main.immersive .scorebar{flex-wrap:nowrap;align-items:center}.immersive .score-info{flex:none}.immersive .score-info span{display:none}.immersive .score-actions{width:auto;justify-content:flex-end}}
+@media print{main.immersive,main.immersive.score-mode{position:static;height:auto!important;overflow:visible}main.immersive .score-viewport{height:auto!important;overflow:visible}}

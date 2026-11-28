@@ -64,12 +64,12 @@ test('QQ share message imports available audio and identifies a partial track',a
  await expect(original).toHaveAttribute('aria-pressed','true');await expect(piano).toBeEnabled();
  await page.getByRole('button',{name:'Play',exact:true}).click();await expect.poll(()=>audio.evaluate(a=>a.currentTime)).toBeGreaterThan(.15);
  const before=await audio.evaluate(a=>a.currentTime);
- await piano.click();await expect(piano).toHaveAttribute('aria-pressed','true');await expect.poll(()=>audio.evaluate(a=>a.muted)).toBe(true);
- expect(await audio.evaluate(a=>a.currentTime)).toBeGreaterThanOrEqual(before-.1);
+ await piano.click();await expect(piano).toHaveAttribute('aria-pressed','true');await expect.poll(()=>audio.evaluate(a=>a.muted)).toBe(false);await expect.poll(()=>audio.evaluate(a=>a.currentSrc)).toMatch(/^blob:/);
+ await expect.poll(()=>audio.evaluate(a=>a.currentTime)).toBeGreaterThanOrEqual(before-.15);
  await original.click();await expect(original).toHaveAttribute('aria-pressed','true');await expect.poll(()=>audio.evaluate(a=>a.muted)).toBe(false);
  await page.getByRole('button',{name:'Pause',exact:true}).click();
  await audio.evaluate(a=>a.currentTime=1.5);await piano.click();await expect.poll(()=>audio.evaluate(a=>a.currentTime)).toBeCloseTo(1.5,1);
  await page.setViewportSize({width:390,height:844});await expect(piano).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
  await page.locator('.mobile').getByRole('button',{name:'Notes',exact:true}).click();await expect(page.locator('tbody tr').first()).toBeVisible();
- await expect(piano).toBeVisible();await expect(piano).toHaveAttribute('aria-pressed','true');
+ await expect(piano).toBeVisible();await expect(piano).toHaveAttribute('aria-pressed','true');await page.locator('.mobile').getByRole('button',{name:'Piano Roll',exact:true}).click();await page.getByRole('button',{name:'Fullscreen',exact:true}).click();await expect(page.locator('main')).toHaveClass(/immersive/);await expect(page.getByRole('button',{name:'Play',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Back 5 seconds'})).toBeVisible();await expect(page.getByRole('button',{name:'Forward 5 seconds'})).toBeVisible();await page.getByRole('button',{name:'Exit fullscreen'}).click();await expect(page.locator('main')).not.toHaveClass(/immersive/);
 });

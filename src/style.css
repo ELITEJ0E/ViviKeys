@@ -71,3 +71,25 @@ html[data-theme=light]{--vk-menu:#fff;--vk-hover:#1720330a;--vk-focus:#63738e80;
 .playback-mode{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:12px;background:var(--vk-field);border:1px solid var(--vk-ring);flex-shrink:0}.playback-mode .vk-button{min-height:30px;padding:5px 8px;border:0;border-radius:9px;background:transparent;color:var(--muted);font-size:11px;gap:5px;white-space:nowrap}.playback-mode .vk-button.mode-active{background:var(--vk-menu);color:var(--text);box-shadow:0 1px 5px #0002}.playback-mode .vk-button.piano-active{color:var(--vk-accent)}.playback-mode .vk-button.mode-active svg{color:var(--vk-accent)}.playback-mode .vk-button:disabled{opacity:.4}
 @media(min-width:751px) and (max-width:1020px){.transport{flex-wrap:wrap}.transport .playback-mode{order:-1}.transport .seek{min-width:95px}}
 @media(max-width:750px){.transport .playback-mode{order:-2;flex:1 0 100%;padding:3px;min-width:0}.playback-mode .vk-button{flex:1;min-height:36px;font-size:12px}.transport .seek{order:-1}.score-mode .transport .playback-mode .vk-button{min-height:36px}}
+
+/* Compact streaming-app transport and genuine fullscreen workspace. */
+.desktop-player-extras,.player-extra-sheet{display:flex;gap:4px;align-items:center}.player-extra-sheet{flex-wrap:wrap}.player-more{flex:none}.transport .controls{gap:2px}.transport .vk-button{padding:5px 7px}.transport .play{padding:0}.transport .playback-mode{flex:none}.transport .seek{min-width:65px}
+@media(max-width:750px){
+ .top{position:relative;padding:7px 12px}.top .brand img{width:29px;height:29px}.top .brand strong{font-size:19px}.top .vk-button{min-height:36px}.top.compact-score-header{display:none}
+ main{padding-top:8px;gap:8px}.score-mode .track,.score-mode .import{display:none}
+ main.score-mode{height:calc(100dvh - 64px - env(safe-area-inset-bottom));min-height:0;padding:8px 10px 4px;gap:7px}
+ .score-mode .workspace{flex:1 1 0;min-height:0;overflow:hidden}.score-mode .score{flex:1 1 0;min-height:0}.score-mode .score-viewport{height:0;flex:1 1 0;min-height:0;max-height:none}
+ .score-mode .transport,.transport{position:sticky;bottom:calc(61px + env(safe-area-inset-bottom));border-radius:14px;padding:5px 6px;gap:2px;justify-content:space-between;background:var(--vk-modal)}
+ .score-mode .transport{position:relative;bottom:auto}
+ .transport .seek{order:-3;flex:1 0 100%;height:22px;padding:0 5px;gap:5px}.transport .seek small{font-size:10px}.transport .vk-slider{height:24px}
+ .transport .playback-mode{order:0;flex:0 1 auto;border:0;background:var(--vk-field);padding:2px;gap:0}.transport .playback-mode .vk-button{font-size:10px;min-height:30px;padding:3px 5px;gap:3px}.transport .playback-mode svg{width:13px;height:13px}
+ .transport .controls{gap:0}.transport .controls .vk-button{min-width:28px;min-height:32px;padding:4px}.transport .controls .play,.score-mode .transport .controls .play{width:35px;height:35px;padding:0}.transport .controls svg{width:16px;height:16px}.transport .controls .play svg{width:19px;height:19px}
+ .transport .vk-select{font-size:10px;min-height:31px;padding:4px 5px;gap:3px}.transport .vk-select svg{width:12px}.transport .desktop-player-extras{display:none}.transport .player-more{min-width:30px;padding:3px}
+ .bottom{bottom:calc(3px + env(safe-area-inset-bottom));padding:3px;border-radius:19px;left:10px;right:10px}.bottom .vk-button{min-height:42px;padding:3px}
+ .scorebar{padding:5px 8px;gap:4px}.score-info span{font-size:9px}.score-actions .vk-button{min-height:30px;padding:4px 7px}
+}
+@media(max-width:360px){.transport .playback-mode .vk-button span{display:none}.transport .playback-mode .vk-button{width:28px;justify-content:center}.transport .controls .vk-button{min-width:27px}.transport .vk-select{min-width:0}}
+main.immersive{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;z-index:50;background:#0a0a0f;color:#f5f5f7;display:flex;flex-direction:column;padding:8px max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));gap:8px;overflow:hidden}
+main.immersive .import,main.immersive .track,main.immersive>.seg,main.immersive .sections,main.immersive>.progress,main.immersive>small{display:none}
+main.immersive .workspace{flex:1 1 0;min-height:0;display:flex;flex-direction:column}main.immersive .workspace canvas{flex:1 1 0;min-height:0}main.immersive .workbar{flex:none}main.immersive .transport{position:relative;bottom:auto;flex:none}main.immersive .notice{flex:none}
+@media print{main.immersive{position:static;height:auto}}

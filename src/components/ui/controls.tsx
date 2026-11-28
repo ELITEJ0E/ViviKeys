@@ -26,8 +26,8 @@ export function SelectField({value,onChange,children,disabled,'aria-label':label
  return <Dropdown.Root modal={false} open={open} onOpenChange={setOpen}>
   <Dropdown.Trigger asChild><Button role="combobox" aria-label={label} aria-haspopup="listbox" aria-expanded={open} disabled={disabled} className={clsx('vk-button vk-select',className)}><span>{selected?.props.children??String(value)}</span><ChevronDown size={14}/></Button></Dropdown.Trigger>
   <Dropdown.Portal container={portalContainer()}><Dropdown.Content role="listbox" aria-label={label} className="vk-popover vk-options vk-select-menu" align="end" sideOffset={7} collisionPadding={10}>
-   <Dropdown.RadioGroup value={String(value)} onValueChange={v=>{void onChange({target:{value:v}});setOpen(false);}}>
-    {options.map(o=><Dropdown.RadioItem key={String(o.props.value)} value={String(o.props.value)} disabled={o.props.disabled} role="option" aria-selected={String(o.props.value)===String(value)} className="vk-option" onSelect={()=>setOpen(false)}><span>{o.props.children}</span><Dropdown.ItemIndicator className="vk-check"><Check size={15}/></Dropdown.ItemIndicator></Dropdown.RadioItem>)}
+   <Dropdown.RadioGroup value={String(value)}>
+    {options.map(o=><Dropdown.RadioItem key={String(o.props.value)} value={String(o.props.value)} disabled={o.props.disabled} role="option" aria-selected={String(o.props.value)===String(value)} className="vk-option" onSelect={()=>{setOpen(false);if(String(o.props.value)!==String(value))void onChange({target:{value:String(o.props.value)}});}}><span>{o.props.children}</span><Dropdown.ItemIndicator className="vk-check"><Check size={15}/></Dropdown.ItemIndicator></Dropdown.RadioItem>)}
    </Dropdown.RadioGroup>
   </Dropdown.Content></Dropdown.Portal>
  </Dropdown.Root>;

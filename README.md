@@ -61,3 +61,7 @@ Piano mode and score-to-audio rendering use actual Salamander Grand Piano V3 rec
 ### Natural acoustic playback refinement
 
 Grand piano renderer v2 removes the synthetic six-tap stereo reflections; the original recorded ambience is retained. Overlapping same-pitch onsets within 40 ms are combined for playback only. Distinct repeated notes and chords are preserved. A new strike damps the previous same-key voice with a short fade, so release tails do not stack. Piano Roll uses the same cleaned playback events in Piano mode, while stored transcriptions and exports remain unmodified. Reload and select Piano again to render with the updated engine. Previously generated score audio in the Original slot stays unchanged until regenerated or switched to Piano mode.
+
+### Shared performance and hand practice
+
+Natural articulation joins likely same-key transcription fragments with onsets at most 100 ms apart and a gap at most 12 ms (or overlap). Exact retains distinct rapid attacks, and score imports always use exact articulation. Neither changes the saved editable notes. The canonical performance notes drive the falling roll, notation, MIDI and MusicXML export and acoustic rendering; hand filters are applied after consolidation. The sampled piano trims short leading sample silence, retains original stereo ambience and uses one media clock. Hand switching pauses while the new file is prepared, then commits the source, hand, speed and seek position together. Original mode resets to both hands.

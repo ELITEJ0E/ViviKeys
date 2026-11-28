@@ -2,10 +2,10 @@
 // The original stereo recording supplies the acoustic space. No added delay.
 export const GRAND_RATE=24000;
 export const ROOTS=Array.from({length:30},(_,i)=>21+i*3);
-export const PIANO_RENDER_VERSION=2;
+export const PIANO_RENDER_VERSION=3;
 const valid=n=>Number.isInteger(n.midi)&&n.midi>=21&&n.midi<=108&&Number.isFinite(n.start)&&Number.isFinite(n.end)&&n.start>=0&&n.end>n.start;
 export function sampleFor(note){const v=Math.max(0,Math.min(1,Number.isFinite(note.velocity)?note.velocity:.55));const layer=v<.35?5:v<.72?10:14,root=Math.max(21,Math.min(108,21+Math.round((note.midi-21)/3)*3));return {layer,root,key:layer+':'+root,velocity:v};}
-export function preparePianoNotes(notes,hand='both'){
+export function preparePianoNotes(notes,hand='both',articulation='exact'){
  // A physical key cannot strike two simultaneous unisons. Collapse only
  // overlapping same-pitch detections with near-coincident onsets (40 ms).
  // Distinct rhythmic re-attacks, including fast non-overlapping notes, remain.
@@ -14,10 +14,23 @@ export function preparePianoNotes(notes,hand='both'){
  const out=[];
  for(const group of groups.values()){
   group.sort((a,b)=>a.start-b.start||b.end-a.end);const unique=[];
-  for(const n of group){const last=unique.at(-1);if(last&&n.start<last.end&&n.start-last.start<=.040+1e-9){last.end=Math.max(last.end,n.end);last.velocity=Math.max(last.velocity??.55,n.velocity??.55);continue;}unique.push(n);}
+  for(const n of group){const last=unique.at(-1);if(last&&((n.start<last.end&&n.start-last.start<=.040+1e-9)||(articulation==='natural'&&n.start-last.start<=.100+1e-9&&n.start-last.end<=.012+1e-9))){last.end=Math.max(last.end,n.end);last.velocity=Math.max(last.velocity??.55,n.velocity??.55);continue;}unique.push(n);}
   for(let i=0;i<unique.length;i++){const n=unique[i],nextStart=unique[i+1]?.start??Infinity;out.push({...n,end:Math.min(n.end,nextStart),nextStart});}
  }
  return out.sort((a,b)=>a.start-b.start||a.midi-b.midi);
+}
+// Canonical performance list: clean the complete recording BEFORE filtering hands.
+// The original notes remain editable and exact articulation is selectable.
+export function performanceNotes(notes,sourceType,articulation='natural'){
+ return preparePianoNotes(notes,'both',sourceType==='score'?'exact':articulation).map(({nextStart,...n})=>n);
+}
+// Trim only short encoder/sample lead-in, retaining the recorded attack.
+export function alignSample(left,right,rate=GRAND_RATE){
+ const len=Math.min(left.length,right?.length??left.length),probe=Math.min(len,Math.round(rate*.12));
+ let peak=0;for(let i=0;i<probe;i++)peak=Math.max(peak,Math.abs(left[i]),Math.abs(right?.[i]??0));
+ const threshold=Math.max(.0008,peak*.025),limit=Math.min(probe,Math.round(rate*.055));let onset=0;
+ for(let i=0;i<limit;i++){if(Math.max(Math.abs(left[i]),Math.abs(right?.[i]??0))>=threshold){onset=Math.max(0,i-Math.round(rate*.002));break;}}
+ return {left:left.slice(onset),right:right?.slice(onset)??null};
 }
 export function neededSamples(notes,hand='both'){const map=new Map();for(const n of preparePianoNotes(notes,hand)){const s=sampleFor(n);map.set(s.key,s);}return [...map.values()];}
 export function mixGrandPiano(notes,duration,hand,samples,rate=GRAND_RATE){

@@ -201,3 +201,6 @@ main.immersive .transport{flex:none;position:relative;bottom:auto}
 main.immersive.roll-mode.has-song,main.immersive.score-mode.has-song,main.immersive.roll-mode.has-song.header-collapsed,main.immersive.score-mode.has-song.header-collapsed{height:100dvh;padding:5px max(5px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(5px,env(safe-area-inset-left));gap:5px}
 @media(orientation:landscape) and (max-height:600px){main.immersive .transport .desktop-player-extras{display:flex;order:4}main.immersive .transport .player-more{order:5}}
 @media print{.header-shell{display:none!important}}
+
+/* Account for actual safe-area bottom and keep mobile notes views comfortable. */
+@media(max-width:750px){main.notes-mode{padding:10px 12px calc(66px + env(safe-area-inset-bottom));gap:9px}.header-shell>.top:focus-within{visibility:visible}.header-shell.header-hidden:focus-within{grid-template-rows:1fr;opacity:1;pointer-events:auto}.header-shell.header-hidden:focus-within>.top{padding:8px 14px}}

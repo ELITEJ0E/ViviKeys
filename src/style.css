@@ -66,3 +66,8 @@ html[data-theme=light]{--vk-menu:#fff;--vk-hover:#1720330a;--vk-focus:#63738e80;
 
 /* Share captions are text inputs, not native URL validation fields. */
 .import .vk-input[type=text]{border:0;background:none;padding:10px 4px;flex:1;outline:none;width:0;min-width:0}.import .vk-input[type=text]:focus-visible{outline:none}@media(max-width:750px){.import .vk-input[type=text]{flex:1 1 67%;font-size:16px;width:auto}}
+
+/* Audio comparison: compact iOS-style switch, visible in every studio view. */
+.playback-mode{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:12px;background:var(--vk-field);border:1px solid var(--vk-ring);flex-shrink:0}.playback-mode .vk-button{min-height:30px;padding:5px 8px;border:0;border-radius:9px;background:transparent;color:var(--muted);font-size:11px;gap:5px;white-space:nowrap}.playback-mode .vk-button.mode-active{background:var(--vk-menu);color:var(--text);box-shadow:0 1px 5px #0002}.playback-mode .vk-button.piano-active{color:var(--vk-accent)}.playback-mode .vk-button.mode-active svg{color:var(--vk-accent)}.playback-mode .vk-button:disabled{opacity:.4}
+@media(min-width:751px) and (max-width:1020px){.transport{flex-wrap:wrap}.transport .playback-mode{order:-1}.transport .seek{min-width:95px}}
+@media(max-width:750px){.transport .playback-mode{order:-2;flex:1 0 100%;padding:3px;min-width:0}.playback-mode .vk-button{flex:1;min-height:36px;font-size:12px}.transport .seek{order:-1}.score-mode .transport .playback-mode .vk-button{min-height:36px}}

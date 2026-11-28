@@ -60,5 +60,16 @@ test('QQ share message imports available audio and identifies a partial track',a
  await page.getByRole('button',{name:'Analyze',exact:true}).click();
  await expect(page.getByRole('heading',{name:'QQ test recording'})).toBeVisible({timeout:150000});
  await expect(page.locator('.trackinfo')).toContainText('Partial audio');await expect(page.locator('.trackinfo')).toContainText('Test artist');await expect(page.getByRole('button',{name:'Play',exact:true})).toBeEnabled();
- await page.locator('.desktop').getByRole('button',{name:'Notes',exact:true}).click();await expect(page.locator('tbody tr').first()).toBeVisible();
+ const audio=page.locator('audio'),original=page.getByRole('button',{name:'Original audio',exact:true}),piano=page.getByRole('button',{name:'Decoded piano',exact:true});
+ await expect(original).toHaveAttribute('aria-pressed','true');await expect(piano).toBeEnabled();
+ await page.getByRole('button',{name:'Play',exact:true}).click();await expect.poll(()=>audio.evaluate(a=>a.currentTime)).toBeGreaterThan(.15);
+ const before=await audio.evaluate(a=>a.currentTime);
+ await piano.click();await expect(piano).toHaveAttribute('aria-pressed','true');await expect.poll(()=>audio.evaluate(a=>a.muted)).toBe(true);
+ expect(await audio.evaluate(a=>a.currentTime)).toBeGreaterThanOrEqual(before-.1);
+ await original.click();await expect(original).toHaveAttribute('aria-pressed','true');await expect.poll(()=>audio.evaluate(a=>a.muted)).toBe(false);
+ await page.getByRole('button',{name:'Pause',exact:true}).click();
+ await audio.evaluate(a=>a.currentTime=1.5);await piano.click();await expect.poll(()=>audio.evaluate(a=>a.currentTime)).toBeCloseTo(1.5,1);
+ await page.setViewportSize({width:390,height:844});await expect(piano).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+ await page.locator('.mobile').getByRole('button',{name:'Notes',exact:true}).click();await expect(page.locator('tbody tr').first()).toBeVisible();
+ await expect(piano).toBeVisible();await expect(piano).toHaveAttribute('aria-pressed','true');
 });

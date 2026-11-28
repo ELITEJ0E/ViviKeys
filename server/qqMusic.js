@@ -49,7 +49,7 @@ export async function getQQAudio(text,fetcher=fetch,signal){
  const seconds=Number(track.interval)||0;if(seconds>600)throw new QQError('Maximum song duration is 10 minutes.',413);
  // Ask QQ's playback service as a guest. Only use a stream QQ actually returns.
  const formats=['C400'+media+'.m4a','M500'+media+'.mp3'];
- const play=await rpc({play:{module:'vkey.GetVkeyServer',method:'CgiGetVkey',param:{guid:String(randomInt(1000000000,9999999999)),songmid:formats.map(()=>mid),songtype:formats.map(()=>0),uin:'0',loginflag:0,platform:'20',filename:formats}}},fetcher,signal);
+ const play=await rpc({play:{module:'vkey.GetVkeyServer',method:'CgiGetVkey',param:{guid:String(randomInt(1000000000,9999999999)),songmid:formats.map(()=>mid),songtype:formats.map(()=>0),uin:'0',loginflag:1,platform:'20',filename:formats}}},fetcher,signal);
  const entries=play.play?.data?.midurlinfo;
  const urls=Array.isArray(entries)&&play.play?.code===0?entries.filter(x=>x.songmid===mid).map(x=>safeStream(x.purl)).filter(Boolean):[];
  if(!urls.length)throw new QQError('QQ Music did not provide a playable guest audio stream for this track. It may require a subscription, login or a supported region. Upload an authorized audio file instead.',403);

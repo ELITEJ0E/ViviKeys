@@ -14,6 +14,10 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm run typecheck
       - run: npm test
+      - name: Live QQ Music share-link diagnostic
+        if: contains(github.event.head_commit.message, 'QQ Music browser integration')
+        continue-on-error: true
+        run: node scripts/probe-qq.mjs
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e

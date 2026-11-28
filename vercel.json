@@ -18,5 +18,10 @@
         }
       ]
     }
-  ]
+  ],
+  "functions": {
+    "api/qq-music.js": {
+      "maxDuration": 60
+    }
+  }
 }

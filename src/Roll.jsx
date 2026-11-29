@@ -23,7 +23,7 @@ export default function Roll({song,audio,range,hand,labels,ahead,theme,fullscree
    if(range==='auto'&&!portrait&&target[1]-target[0]>48){let lo=clamp(portraitRange[0],21,60);target=[lo,lo+48];}
    const full=range==='88',fit=full||range==='focus',domain=full?[21,108]:fit?focused:[21,108];
    if(full)target=domain;if(range==='focus')target=domain;
-   const visibleWhites=whites(...target),totalWhites=whites(...domain),railWidth=fit?w:Math.max(w,w*totalWhites/visibleWhites);
+   const visibleWhites=range==='zoom'?21:range==='wide'?28:whites(...target),totalWhites=whites(...domain),railWidth=fit?w:Math.max(w,w*totalWhites/visibleWhites);
    const all=keys(...domain,railWidth),old=layout.current,oldCenter=old&&old.railWidth>0?(host.scrollLeft+old.w/2)/old.railWidth:null;
    rail.style.width=railWidth+'px';canvas.style.width=w+'px';canvas.style.height=h+'px';
    layout.current={w,h,railWidth,all,target,domain,visibleWhites};
@@ -37,9 +37,9 @@ export default function Roll({song,audio,range,hand,labels,ahead,theme,fullscree
  },[range,rawNotes,focused,zoomed,portraitRange,octaveOffset,navigation]);
  useEffect(()=>{
   const host=scroll.current;
-  // Trackpads deliver deltaX natively. Shift+wheel is a convenience for
+  // Trackpads deliver deltaX directly to the scroll surface. Shift+wheel works for
   // ordinary mouse wheels; plain vertical wheel remains document scrolling.
-  function wheel(e){if(!e.shiftKey||Math.abs(e.deltaX)>Math.abs(e.deltaY)||host.scrollWidth<=host.clientWidth)return;e.preventDefault();host.scrollLeft+=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?host.clientWidth:1);}
+  function wheel(e){if(host.scrollWidth<=host.clientWidth)return;const delta=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.shiftKey?e.deltaY:0;if(!delta)return;e.preventDefault();host.scrollLeft+=delta*(e.deltaMode===1?16:e.deltaMode===2?host.clientWidth:1);}
   host.addEventListener('wheel',wheel,{passive:false});return()=>host.removeEventListener('wheel',wheel);
  },[]);
  useEffect(()=>{

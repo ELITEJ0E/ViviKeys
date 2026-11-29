@@ -187,8 +187,13 @@ test('keyboard native pan preserves zoom and time, supports touch and trackpad',
  const box=await roll.boundingBox(),session=await context.newCDPSession(page);const x=box.x+box.width*.72,y=box.y+Math.min(box.height*.4,100);
  const previous=await left();await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});for(let i=1;i<=8;i++){await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x-i*16,y}]});await page.waitForTimeout(16);}await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await expect.poll(left).toBeGreaterThan(previous+15);
  await expect.poll(()=>page.locator('audio').evaluate(a=>a.currentTime)).toBe(0);
- await page.setViewportSize({width:1280,height:800});await roll.evaluate(e=>e.scrollLeft=0);await roll.hover();await page.mouse.wheel(140,0);await expect.poll(left).toBeGreaterThan(50);
- await select.click();await page.getByRole('option',{name:'88 keys',exact:true}).click();await expect(roll).toHaveAttribute('data-pannable','false');await expect.poll(()=>canvas.getAttribute('data-range')).toBe('21:108');await context.close();
+ await select.tap();await page.getByRole('option',{name:'88 keys',exact:true}).tap();await expect(roll).toHaveAttribute('data-pannable','false');await expect.poll(()=>canvas.getAttribute('data-range')).toBe('21:108');await context.close();
+ const desktop=await browser.newContext({viewport:{width:1280,height:800}});const p=await desktop.newPage();await p.goto('/');
+ await p.getByRole('combobox',{name:'Keyboard range'}).click();await p.getByRole('option',{name:'3 octaves',exact:true}).click();
+ const d=p.getByRole('region',{name:'Scrollable piano keyboard'});await expect(d).toHaveAttribute('data-pannable','true');await d.hover();await d.evaluate(e=>e.scrollLeft=0);await p.mouse.wheel(140,0);await expect.poll(()=>d.evaluate(e=>e.scrollLeft)).toBeGreaterThan(50);
+ const prev=await d.evaluate(e=>e.scrollLeft);await p.keyboard.down('Shift');await p.mouse.wheel(0,100);await p.keyboard.up('Shift');await expect.poll(()=>d.evaluate(e=>e.scrollLeft)).toBeGreaterThan(prev+30);
+ const b=await d.boundingBox(),initial=await d.evaluate(e=>e.scrollLeft);await p.mouse.move(b.x+b.width*.6,b.y+40);await p.mouse.down();await p.mouse.move(b.x+b.width*.6-80,b.y+40,{steps:8});await p.mouse.up();await expect.poll(()=>d.evaluate(e=>e.scrollLeft)).toBeGreaterThan(initial+30);
+ await desktop.close();
 });
 
 test('polyphonic recording with percussion and broadband noise measures extra notes',async({page})=>{

@@ -1,0 +1,22 @@
+import {outputToNotesPoly,noteFramesToTime} from '@spotify/basic-pitch';
+import {normalizeNotes} from './music.js';
+import {PROFILES,refineNotes,consolidateFrameEvents} from './transcription.js';
+import {measureAttack,verifyPitchEvents,recoverPitchEvents} from './pitchEvidence.js';
+const rows=(packed,cols)=>Array.from({length:packed.length/cols},(_,i)=>Array.from(packed.subarray(i*cols,(i+1)*cols)));
+export function decodeNotes({frames,onsets,cols=88,samples,rate=22050,duration,profile}){
+ const settings=PROFILES[profile]||PROFILES.balanced,modelFrames=rows(frames,cols),modelOnsets=rows(onsets,cols);
+ const decode=(onset,frame,min,infer,melodia)=>outputToNotesPoly(modelFrames.map(r=>r.slice()),modelOnsets.map(r=>r.slice()),onset,frame,min,infer,null,null,melodia);
+ function timed(events,mode){
+  const consolidated=consolidateFrameEvents(events,modelOnsets,mode);
+  const times=noteFramesToTime(consolidated).map((n,i)=>({...n,onsetConfidence:consolidated[i].onsetConfidence,retrigger:consolidated[i].retrigger}));
+  const evidence=new Map(times.map(n=>[n.pitchMidi+':'+Math.max(0,n.startTimeSeconds),n]));
+  return normalizeNotes(times,duration).map(n=>{const e=evidence.get(n.midi+':'+n.start);return {...n,onsetConfidence:e?.onsetConfidence,retrigger:e?.retrigger};});
+ }
+ const notes=refineNotes(timed(decode(settings.onset,settings.frame,settings.minFrames,settings.inferOnsets,settings.melodia),profile),profile);
+ if(profile==='detailed')return verifyPitchEvents(notes,samples,rate,profile);
+ // The global Melodia search repeatedly scans the entire matrix. Use a
+ // bounded onset-driven recovery pass instead of that second global scan.
+ const recovery=timed(decode(profile==='clean'?.38:.32,.25,4,true,false),'detailed');
+ const cache=new Map(),measure=(wave,hz,n)=>{const key=n.midi+':'+n.start+':'+n.end;let e=cache.get(key);if(!e){e=measureAttack(wave,hz,n);cache.set(key,e);}return e;};
+ return recoverPitchEvents(verifyPitchEvents(notes,samples,rate,profile,measure),recovery,samples,rate,profile,measure);
+}

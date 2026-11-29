@@ -30,3 +30,16 @@ test('polyphonic overlapping attacks retain separate pitches and same-key timing
  const r=verifyPitchEvents(candidates,wave,rate,'balanced');
  for(const n of expected)assert.ok(r.notes.some(x=>x.midi===n.midi&&Math.abs(x.start-n.start)<.04),'missing '+n.midi+' at '+n.start);
 });
+
+test('broadband transient is rejected but concentrated quiet pitch is retained',()=>{
+ const notes=[{...n(65,.2,.32,.25),onsetConfidence:.18},{...n(69,.6,.95,.15),onsetConfidence:.18}];
+ const wave=audio([[69,.6,.95,.008]],1.2);let seed=19;for(let i=Math.round(.2*rate);i<Math.round(.32*rate);i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;wave[i]+=(seed/4294967296-.5)*.24;}
+ const result=verifyPitchEvents(notes,wave,rate,'balanced',(s,r,x)=>x.midi===65?{after:.005,rise:2,prominence:1.02,tonality:.025,persistence:.2}:measureAttack(s,r,x));
+ assert.deepEqual(result.notes.map(x=>x.midi),[69]);assert.equal(result.diagnostics.noise,1);
+});
+test('simultaneous weak overtone is not mistaken for a separate key, strong octave remains',()=>{
+ const wave=audio([[48,.1,.8,.15],[60,.1,.8,.025]],1.2),notes=[{...n(48,.1,.8,.8),onsetConfidence:.9},{...n(60,.1,.8,.25),onsetConfidence:.2}];
+ const e=(s,r,x)=>({after:.02,rise:3,prominence:2,fundamental:x.midi===48?.15:.025,tonality:.3,persistence:1});
+ const rejected=verifyPitchEvents(notes,wave,rate,'balanced',e);assert.equal(rejected.notes.length,1);assert.equal(rejected.diagnostics.overtones,1);
+ assert.equal(verifyPitchEvents([notes[0],{...notes[1],onsetConfidence:.93}],wave,rate,'balanced',e).notes.length,2);
+});

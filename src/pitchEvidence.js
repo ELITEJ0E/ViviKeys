@@ -10,7 +10,7 @@ export function pitchEnergy(samples,rate,midi,center,seconds){
 }
 export function measureAttack(samples,rate,n){
  const f=hz(n.midi),span=Math.max(.044,Math.min(.095,9/f)),s=n.start;
- const pre1=pitchEnergy(samples,rate,n.midi,s-span*.65,span),pre2=pitchEnergy(samples,rate,n.midi,s-span*1.45,span);
+ const pre1=pitchEnergy(samples,rate,n.midi,s-span*.65,span);
  const post1=pitchEnergy(samples,rate,n.midi,s+span*.6,span),post2=pitchEnergy(samples,rate,n.midi,s+span*1.3,span);
  // The immediate pre-attack window must retain a real quiet gap; a
  // longer historical window may include the previous physical strike.
@@ -18,7 +18,14 @@ export function measureAttack(samples,rate,n){
  const local=Math.max(.075,Math.min(.17,15/f)),center=s+Math.min(.09,Math.max(.025,(n.end-s)*.5));
  const fundamental=pitchEnergy(samples,rate,n.midi,center,local);
  const neighbors=Math.max(pitchEnergy(samples,rate,n.midi-1,center,local),pitchEnergy(samples,rate,n.midi+1,center,local));
- return {before,prior:pre2,after,rise:after/Math.max(.000035,before),prominence:fundamental/Math.max(.000035,neighbors),fundamental};
+ // Broadband noise may show a transient in every pitch bin. Compare the
+ // candidate to total local energy and require pitch concentration over time.
+ const begin=Math.max(0,Math.round((center-local/2)*rate)),end=Math.min(samples.length,Math.round((center+local/2)*rate));let power=0;
+ for(let i=begin;i<end;i++){const v=samples[i];power+=v*v;}
+ const rms=Math.sqrt(power/Math.max(1,end-begin));
+ const laterCenter=s+Math.max(.025,Math.min(n.end-s-.015,(n.end-s)*.72));
+ const later=pitchEnergy(samples,rate,n.midi,laterCenter,Math.min(local,Math.max(.045,(n.end-s)*.8)));
+ return {before,after,rise:after/Math.max(.000035,before),prominence:fundamental/Math.max(.000035,neighbors),fundamental,tonality:fundamental/Math.max(.000035,rms),persistence:later/Math.max(.000035,fundamental)};
 }
 export function isSilentCandidate(samples,rate,n){
  const start=Math.max(0,Math.floor((n.start-.02)*rate)),end=Math.min(samples.length,Math.ceil((n.end+.02)*rate));
@@ -27,15 +34,15 @@ export function isSilentCandidate(samples,rate,n){
  return true;
 }
 export const EVIDENCE_PROFILES={
- balanced:{rise:1.25,minAttack:.00012,maxGap:.030,harmonicProminence:1.12,harmonicVelocity:.38},
- clean:{rise:1.55,minAttack:.00018,maxGap:.045,harmonicProminence:1.30,harmonicVelocity:.60}
+ balanced:{rise:1.25,minAttack:.00012,maxGap:.030,harmonicProminence:1.12,harmonicVelocity:.48,noiseTonality:.085,noiseProminence:1.20},
+ clean:{rise:1.55,minAttack:.00018,maxGap:.045,harmonicProminence:1.30,harmonicVelocity:.60,noiseTonality:.12,noiseProminence:1.38}
 };
 export function verifyPitchEvents(notes,samples,rate,profile='balanced',measure=measureAttack){
  if(profile==='detailed')return {notes:notes.map(n=>({...n})),diagnostics:{input:notes.length,merged:0,rejected:0,confirmed:0,silent:0}};
- const p=EVIDENCE_PROFILES[profile]||EVIDENCE_PROFILES.balanced,ordered=[...notes].sort((a,b)=>a.start-b.start||a.midi-b.midi),groups=new Map(),out=[],diagnostics={input:notes.length,merged:0,rejected:0,confirmed:0,silent:0};
+ const p=EVIDENCE_PROFILES[profile]||EVIDENCE_PROFILES.balanced,ordered=[...notes].sort((a,b)=>a.start-b.start||a.midi-b.midi),groups=new Map(),out=[],diagnostics={input:notes.length,merged:0,rejected:0,confirmed:0,silent:0,noise:0,overtones:0};
  // Index lower candidates by pitch; cursors advance as the song progresses.
  const candidates=new Map(),cursors=new Map();for(const n of ordered){if(!candidates.has(n.midi))candidates.set(n.midi,[]);candidates.get(n.midi).push(n);}
- function lowerHarmonic(n){for(const interval of [12,19,24,28,31]){const pitch=n.midi-interval,list=candidates.get(pitch);if(!list)continue;let i=cursors.get(pitch)||0;while(i<list.length&&list[i].end<n.start-.04)i++;cursors.set(pitch,i);for(let j=i;j<list.length&&list[j].start<=n.start+.045;j++){const low=list[j];if(low.end>=n.start-.04&&low.velocity>=n.velocity*.85)return true;}}return false;}
+ function lowerHarmonic(n){for(const interval of [12,19,24,28,31]){const pitch=n.midi-interval,list=candidates.get(pitch);if(!list)continue;let i=cursors.get(pitch)||0;while(i<list.length&&list[i].end<n.start-.04)i++;cursors.set(pitch,i);for(let j=i;j<list.length&&list[j].start<=n.start+.045;j++){const low=list[j];if(low.end>=n.start-.04&&low.velocity>=n.velocity*.85)return low;}}return null;}
  for(const note of ordered){
   const n={...note};if(isSilentCandidate(samples,rate,n)){diagnostics.silent++;continue;}const e=measure(samples,rate,n),last=groups.get(n.midi);
   // A confidently distinct model onset can be masked by a sustaining piano
@@ -44,13 +51,27 @@ export function verifyPitchEvents(notes,samples,rate,profile='balanced',measure=
   const independentModelAttack=n.retrigger===true&&n.onsetConfidence>=(profile==='clean'?.80:.72)&&e.after>=p.minAttack*2&&e.rise>=(profile==='clean'?1.18:1.10)&&e.prominence>=(profile==='clean'?1.20:1.08);
   const hasAttack=e.after>=p.minAttack&&e.rise>=p.rise||independentModelAttack;
   const contiguous=last&&n.start-last.end<=p.maxGap&&n.start>=last.start;
+  const weakOnset=(n.onsetConfidence??0)<(profile==='clean'?.70:.57);
+  const broad=Number.isFinite(e.tonality)&&e.tonality<p.noiseTonality&&e.prominence<p.noiseProminence;
+  const transient=Number.isFinite(e.persistence)&&e.persistence<.26;
+  // Never classify a real sustained, concentrated pitch as noise merely
+  // because it is quiet; require multiple independent signs of ambiguity.
+  if(!contiguous&&weakOnset&&broad&&(transient||n.velocity<(profile==='clean'?.58:.42))){diagnostics.noise++;continue;}
   // A held pitch may be repeatedly marked by drum/accompaniment pulses.
   // Chain continuations only while there is no independent pitch attack.
   if(contiguous&&!hasAttack){last.end=Math.max(last.end,n.end);last.velocity=Math.max(last.velocity,n.velocity);diagnostics.merged++;continue;}
   // Only reject weak, spectrally ambiguous candidates that can be explained
   // by a concurrent lower harmonic. Never reject a pitch merely for being
   // frequent, being D4, or occurring as part of a chord.
-  if(n.midi>=48&&n.velocity<=p.harmonicVelocity&&!hasAttack&&e.prominence<p.harmonicProminence&&lowerHarmonic(n)){diagnostics.rejected++;continue;}
+  const low=n.midi>=48&&n.velocity<=p.harmonicVelocity?lowerHarmonic(n):null;
+  if(low&&!hasAttack&&e.prominence<p.harmonicProminence){diagnostics.rejected++;continue;}
+  // A lower note's partial can itself have a strong spectral peak and rise.
+  // Weak, simultaneous upper candidates require independent model evidence
+  // or a stronger fundamental before treating that partial as another key.
+  if(low&&samples.length&&weakOnset&&n.onsetConfidence!=null&&n.onsetConfidence<(profile==='clean'?.52:.40)&&Math.abs(low.start-n.start)<.045&&n.velocity<low.velocity*.76){
+   const center=n.start+Math.min(.09,Math.max(.025,(n.end-n.start)*.5)),fund=pitchEnergy(samples,rate,low.midi,center,.12);
+   if(Number.isFinite(e.fundamental)&&fund>e.fundamental*(profile==='clean'?2.4:3.2)){diagnostics.overtones++;continue;}
+  }
   if(last&&last.end>n.start)last.end=n.start;
   n.retrigger=!!(last&&hasAttack);n.attackRise=Number.isFinite(e.rise)?Math.min(100,e.rise):100;
   if(hasAttack)diagnostics.confirmed++;
@@ -75,6 +96,8 @@ export function recoverPitchEvents(verified,candidates,samples,rate,profile='bal
   if(isSilentCandidate(samples,rate,c))continue;
   const e=measure(samples,rate,c),rise=clean?1.7:1.45;
   if(e.rise<rise||e.after<(clean?.00025:.00015)||e.prominence<(clean?1.38:1.2))continue;
+  if(Number.isFinite(e.tonality)&&e.tonality<(clean?.14:.10)&&((c.onsetConfidence??0)<.62||e.persistence<.4))continue;
+  if(Number.isFinite(e.persistence)&&e.persistence<.22&&(c.onsetConfidence??0)<.55)continue;
   // A newly struck lower note can explain a coincident upper harmonic. Require
   // stronger model velocity and pitch prominence in that ambiguous case.
   let harmonic=false;

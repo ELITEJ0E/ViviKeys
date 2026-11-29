@@ -32,7 +32,9 @@
     "clsx": "^2.1.1",
     "@audio-samples/piano-mp3-velocity5": "1.0.5",
     "@audio-samples/piano-mp3-velocity10": "1.0.5",
-    "@audio-samples/piano-mp3-velocity14": "1.0.5"
+    "@audio-samples/piano-mp3-velocity14": "1.0.5",
+    "mediabunny": "1.66.5",
+    "@mediabunny/aac-encoder": "1.66.5"
   },
   "devDependencies": {
     "vite": "6.4.1",

@@ -249,3 +249,18 @@ test('YouTube Music normalizes video URL and retains authorized upload fallback 
  await page.goto('/');await page.getByLabel('Music URL').fill('https://music.youtube.com/watch?v=dQw4w9WgXcQ&si=example');await page.getByRole('button',{name:'Analyze',exact:true}).click();
  await expect(page.getByText('YouTube audio unavailable',{exact:true})).toBeVisible();await expect(page.getByLabel('Attach authorized YouTube audio')).toBeVisible();await expect(page.getByRole('link',{name:'Open video'})).toHaveAttribute('href','https://www.youtube.com/watch?v=dQw4w9WgXcQ');
 });
+
+test('piano roll MP4 exports an actual synchronized half-speed audio/video file',async({page})=>{
+ await page.goto('/');
+ await page.getByRole('button',{name:'Import score',exact:true}).click();await page.getByRole('button',{name:'Jianpu text'}).click();await page.getByLabel('Score title').fill('MP4 practice');await page.getByLabel('Right hand notation').fill('1 2 3 5');await page.getByLabel('Left hand notation').fill('1, - 5, -');await page.getByRole('button',{name:'Read score'}).click();await page.getByRole('button',{name:'Generate piano'}).click();await expect(page.getByRole('heading',{name:'MP4 practice'})).toBeVisible({timeout:30000});
+ await page.getByRole('button',{name:'Export piano roll video'}).click();await expect(page.getByRole('dialog',{name:'Export piano roll video'})).toBeVisible();
+ for(const [label,option] of [['Video export speed','0.5×'],['Video resolution','720p'],['Video frame rate','30 FPS']]){await page.getByRole('combobox',{name:label}).click();await page.getByRole('option',{name:option,exact:true}).click();}
+ await page.getByLabel('Video end seconds').fill('1');
+ await page.getByRole('button',{name:'Export MP4',exact:true}).click();
+ const ready=page.getByRole('link',{name:/Download MP4/}),unsupported=page.getByText(/This browser cannot encode H.264|MP4 export requires a browser/);
+ await expect(ready.or(unsupported)).toBeVisible({timeout:120000});
+ if(await unsupported.isVisible()){test.skip(true,'Browser has no H.264 encoder');return;}
+ const downloadPromise=page.waitForEvent('download');await ready.click();const download=await downloadPromise;
+ expect(download.suggestedFilename()).toMatch(/\.mp4$/);const {readFile}=await import('node:fs/promises');const bytes=await readFile(await download.path());expect(bytes.subarray(4,8).toString()).toBe('ftyp');
+ const {Input,BlobSource,ALL_FORMATS}=await import('mediabunny');const input=new Input({source:new BlobSource(new Blob([bytes])),formats:ALL_FORMATS});const video=await input.getPrimaryVideoTrack(),audio=await input.getPrimaryAudioTrack();expect(video).toBeTruthy();expect(audio).toBeTruthy();expect(video.codec).toBe('avc');expect(audio.codec).toBe('aac');expect(await input.computeDuration()).toBeCloseTo(2,1);input.dispose();
+});

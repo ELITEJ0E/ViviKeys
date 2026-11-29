@@ -10,7 +10,7 @@ export default function VideoExport({song,initialSpeed,hand,theme,labels,ahead,s
  const options={speed,fps,resolution,orientation,keyboard,hand:which,source,start:Number(start),end:Number(end),theme:theme==='system'?(matchMedia('(prefers-color-scheme:light)').matches?'light':'dark'):theme,labels,ahead,snapshot};
  let plan,invalid='';try{plan=videoPlan(song,options);}catch(e){invalid=e.message;}
  async function run(){if(!plan||job.current)return;const controller=new AbortController();job.current=controller;setError('');setState({message:'Preparing export',p:0});if(urlRef.current){URL.revokeObjectURL(urlRef.current);urlRef.current=null;}setResult(null);
- try{const {exportRollVideo}=await import('./videoExport.js');const blob=await exportRollVideo(song,options,controller.signal,(message,p)=>setState({message,p}));if(controller.signal.aborted)return;const url=URL.createObjectURL(blob);urlRef.current=url;setResult({url,size:blob.size,name:(song.title||'ViviKeys').replace(/[^\p{L}\p{N} ._-]/gu,'_')+' - piano roll '+speed+'x.mp4'});}
+ try{const {exportRollVideo}=await import('./videoExport.js');const blob=await exportRollVideo(song,options,controller.signal,(message,p)=>setState(prev=>({message,p:Math.max(prev?.p||0,p)})));if(controller.signal.aborted)return;const url=URL.createObjectURL(blob);urlRef.current=url;setResult({url,size:blob.size,name:(song.title||'ViviKeys').replace(/[^\p{L}\p{N} ._-]/gu,'_')+' - piano roll '+speed+'x.mp4'});}
  catch(e){if(!controller.signal.aborted)setError(e.message||'Export failed.');}finally{if(job.current===controller){job.current=null;setState(null);}}}
  const busy=!!state;
  const close=()=>{job.current?.abort();onClose();};

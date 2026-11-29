@@ -5,7 +5,7 @@ export const MAX_EXPORT_SECONDS=900;
 export function videoPlan(song,options){
  const {speed,fps,resolution,orientation,hand,source,start,end}=options;
  if(!SPEEDS.includes(speed)||![30,60].includes(fps)||![720,1080].includes(resolution)||!['landscape','portrait'].includes(orientation)||!['both','left','right'].includes(hand)||!['piano','original','silent'].includes(source))throw Error('Invalid video export options.');
- if(source==='original'&&speed!==1)throw Error('Use decoded piano for slowed exports to preserve pitch.');
+ if(source==='original'&&(speed!==1||hand!=='both'))throw Error('Use decoded piano for slowed exports or individual hands.');
  if(!Number.isFinite(start)||!Number.isFinite(end)||start<0||end>song.duration+.001||end<=start)throw Error('Choose a valid start and end time.');
  const duration=(end-start)/speed;if(duration>MAX_EXPORT_SECONDS)throw Error('Export up to 15 minutes of video at a time. Select a shorter section.');
  const frames=Math.ceil(duration*fps),width=orientation==='portrait'?resolution:Math.round(resolution*16/9),height=orientation==='portrait'?Math.round(resolution*16/9):resolution;

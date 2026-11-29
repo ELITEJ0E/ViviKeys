@@ -4,6 +4,7 @@ const check=signal=>{if(signal.aborted)throw new DOMException('Cancelled','Abort
 export async function exportRollVideo(song,options,signal,progress){
  const plan=videoPlan(song,options);check(signal);
  if(!globalThis.Worker||!globalThis.OffscreenCanvas||!globalThis.VideoEncoder)throw Error('MP4 export requires a browser with WebCodecs and OffscreenCanvas, such as a recent Chrome, Edge or Safari.');
+ const {canEncodeVideo}=await import('mediabunny');const bitrate=options.resolution===1080?(options.fps===60?6e6:4e6):(options.fps===60?3e6:2e6);if(!await canEncodeVideo('avc',{width:plan.width,height:plan.height,bitrate}))throw Error('This browser cannot encode H.264 MP4 at the chosen size. Try 720p / 30 FPS in an updated Chrome, Edge or Safari browser.');check(signal);
  let pcm=null,sampleRate=48000;
  if(options.source!=='silent'){
   progress('Preparing synchronized audio',1);

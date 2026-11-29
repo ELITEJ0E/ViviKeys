@@ -26,7 +26,7 @@ self.onmessage=async({data})=>{
    ctx.fillText(title.slice(0,140),width*.025,header*.38,width*.72);
    ctx.font=Math.round(header*.25)+'px system-ui';ctx.fillStyle=light?'#5a687c':'#b2bdcf';ctx.fillText('ViviKeys  ·  '+options.speed+'×  ·  '+(options.hand==='both'?'Both hands':options.hand==='left'?'Left hand':'Right hand'),width*.025,header*.76);
    ctx.textAlign='right';const sec=Math.min(plan.duration,t);ctx.fillText(Math.floor(sec/60)+':'+String(Math.floor(sec%60)).padStart(2,'0'),width*.975,header*.5);
-   ctx.save();ctx.translate(0,header);ctx.textBaseline='alphabetic';paintRoll(ctx,{w:width,h:rollH,kh,all:plan.all,x:plan.left,t,ahead:options.ahead,labels:options.labels,light,bpm:plan.bpm,railWidth:plan.railWidth,target:plan.domain,...indexed});ctx.restore();
+   ctx.save();ctx.translate(0,header);ctx.textBaseline='alphabetic';paintRoll(ctx,{w:width,h:rollH,kh,all:plan.all,x:plan.left,t,ahead:options.ahead/plan.speed,labels:options.labels,light,bpm:plan.bpm,railWidth:plan.railWidth,target:plan.domain,...indexed});ctx.restore();
    await video.add(t,1/fps,{keyFrame:i%(fps*2)===0});
    if(audio){const until=Math.min(nFrames,Math.round((i+1)/fps*sampleRate));while(sampleOffset<until){const count=Math.min(4096,until-sampleOffset),data=new Float32Array(count*pcm.length);for(let c=0;c<pcm.length;c++){const part=pcm[c].subarray(sampleOffset,sampleOffset+count);data.set(part,c*count);}const sample=new AudioSample({data,format:'f32-planar',numberOfChannels:pcm.length,sampleRate,timestamp:sampleOffset/sampleRate});try{await audio.add(sample);}finally{sample.close();}sampleOffset+=count;}}
    const pct=Math.floor((i+1)/frames*94);if(pct!==last){last=pct;self.postMessage({progress:pct});}

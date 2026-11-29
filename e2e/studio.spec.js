@@ -264,3 +264,8 @@ test('piano roll MP4 exports an actual synchronized half-speed audio/video file'
  expect(download.suggestedFilename()).toMatch(/\.mp4$/);const {readFile}=await import('node:fs/promises');const bytes=await readFile(await download.path());expect(bytes.subarray(4,8).toString()).toBe('ftyp');
  const {Input,BlobSource,ALL_FORMATS}=await import('mediabunny');const input=new Input({source:new BlobSource(new Blob([bytes])),formats:ALL_FORMATS});const video=await input.getPrimaryVideoTrack(),audio=await input.getPrimaryAudioTrack();expect(video).toBeTruthy();expect(audio).toBeTruthy();expect(video.codec).toBe('avc');expect(audio.codec).toBe('aac');expect(await input.computeDuration()).toBeCloseTo(2,1);input.dispose();
 });
+
+test('YouTube upstream cooldown 503 is not retried as a cold start',async({page})=>{
+ let attempts=0;await page.route('**/api/youtube/extract',async route=>{attempts++;await route.fulfill({status:503,headers:{'Retry-After':'1800'},contentType:'application/json',body:JSON.stringify({code:'YOUTUBE_RATE_LIMITED',message:'Upstream rate limit'})});});
+ await page.goto('/');await page.getByLabel('Music URL').fill('https://music.youtube.com/watch?v=dQw4w9WgXcQ');await page.getByRole('button',{name:'Analyze',exact:true}).click();await expect(page.getByText('YouTube audio unavailable',{exact:true})).toBeVisible();expect(attempts).toBe(1);
+});

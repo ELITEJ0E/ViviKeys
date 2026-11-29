@@ -366,6 +366,9 @@ export async function extractYouTubeAudio(
       }
 
       if (response.status !== 503) break;
+      // A structured 503 may be a provider cooldown, not a sleeping host.
+      const details = await response.clone().json().catch(() => null);
+      if (details?.code || response.headers.has('Retry-After')) break;
       // 503 is emitted by blitz.cloud before the sleeping app becomes ready.
       // Do not retry YouTube 403/429/bot challenges; those are separate errors.
       if (attempt < 3) {
@@ -387,10 +390,6 @@ export async function extractYouTubeAudio(
         if (errJson.message) detailMsg = errJson.message;
         else if (errJson.error) detailMsg = errJson.error;
       } catch (_) {}
-
-      if (response.status === 503) {
-        throw new YouTubeExtractionError("NETWORK_ERROR", "The free audio server is still starting or temporarily unavailable. Please try again shortly.", { stage: "connecting", retryable: true, source: "vercel_proxy", status: 503 });
-      }
 
       const isBotChallenge =
         errCode === "YOUTUBE_BOT_CHALLENGE" ||
@@ -430,6 +429,14 @@ export async function extractYouTubeAudio(
           "YouTube streaming access was forbidden (HTTP 403). Uploading an authorized audio file allows instant chord analysis.",
           { stage: "audio_retrieval", retryable: false, source: "vercel_proxy", status: 403 }
         );
+      }
+
+      if (response.status === 503 || response.status === 502 || response.status === 504) {
+        throw new YouTubeExtractionError("NETWORK_ERROR", "The shared YouTube audio server is unavailable (HTTP " + response.status + "). Its hosting service may be asleep, unhealthy or offline. Try again later, or attach an authorized audio file.", { stage: "connecting", retryable: true, source: "vercel_proxy", status: response.status });
+      }
+
+      if (response.status === 404) {
+        throw new YouTubeExtractionError("NETWORK_ERROR", "The YouTube audio route is missing (HTTP 404). Check your deployment's API routing.", { stage: "connecting", retryable: false, source: "vercel_proxy", status: 404 });
       }
 
       if (response.status === 400) {

@@ -130,8 +130,8 @@ test('detection profile selection actually re-analyzes saved audio and rebuilds 
  }
  await change('Clean (fewer notes)','clean');expect(await audio.evaluate(a=>a.src)).not.toBe(previous);
  await change('Detailed (more notes)','detailed');
- const results=await page.evaluate(async()=>{const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('vivikeys',1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});return new Promise((resolve,reject)=>{const r=db.transaction('songs').objectStore('songs').getAll();r.onsuccess=()=>{db.close();resolve(r.result.filter(s=>s.title.startsWith('Profile benchmark')).map(s=>({id:s.id,profile:s.profile,version:s.version,notes:s.notes.length,hash:s.audioHash})));};r.onerror=()=>reject(r.error);});});
- expect(results.map(r=>r.profile).sort()).toEqual(['balanced','clean','detailed']);expect(new Set(results.map(r=>r.id)).size).toBe(3);expect(new Set(results.map(r=>r.hash)).size).toBe(1);expect(results.every(r=>r.version===8&&r.notes>0)).toBeTruthy();console.log('Profile benchmark: '+JSON.stringify(results.map(({profile,notes})=>({profile,notes}))));
+ const results=await page.evaluate(async()=>{const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('vivikeys',1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});return new Promise((resolve,reject)=>{const r=db.transaction('songs').objectStore('songs').getAll();r.onsuccess=()=>{db.close();resolve(r.result.filter(s=>s.title.startsWith('Profile benchmark')).map(s=>({id:s.id,profile:s.profile,version:s.version,notes:s.notes.length,hash:s.audioHash,timing:s.diagnostics?.timings})));};r.onerror=()=>reject(r.error);});});
+ expect(results.map(r=>r.profile).sort()).toEqual(['balanced','clean','detailed']);expect(new Set(results.map(r=>r.id)).size).toBe(3);expect(new Set(results.map(r=>r.hash)).size).toBe(1);expect(results.every(r=>r.version===8&&r.notes>0)).toBeTruthy();expect(results.filter(r=>r.profile!=='balanced').every(r=>r.timing?.cached===true)).toBeTruthy();console.log('Profile benchmark: '+JSON.stringify(results.map(({profile,notes,timing})=>({profile,notes,timing}))));
 });
 
 test('desktop playback shortcuts work in studio and fullscreen, without stealing input keys',async({page})=>{
@@ -189,4 +189,17 @@ test('keyboard native pan preserves zoom and time, supports touch and trackpad',
  await expect.poll(()=>page.locator('audio').evaluate(a=>a.currentTime)).toBe(0);
  await page.setViewportSize({width:1280,height:800});await roll.evaluate(e=>e.scrollLeft=0);await roll.hover();await page.mouse.wheel(140,0);await expect.poll(left).toBeGreaterThan(50);
  await select.click();await page.getByRole('option',{name:'88 keys',exact:true}).click();await expect(roll).toHaveAttribute('data-pannable','false');await expect.poll(()=>canvas.getAttribute('data-range')).toBe('21:108');await context.close();
+});
+
+test('polyphonic recording with percussion and broadband noise measures extra notes',async({page})=>{
+ await page.goto('/');
+ const expected=[{midi:48,start:.15,end:.9},{midi:60,start:.15,end:.48},{midi:64,start:.15,end:.90},{midi:60,start:.62,end:1.05},{midi:67,start:1.16,end:1.62},{midi:55,start:1.16,end:1.82}];
+ const rate=22050,len=rate*3,b=Buffer.alloc(44+len*2);b.write('RIFF');b.writeUInt32LE(b.length-8,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(rate,24);b.writeUInt32LE(rate*2,28);b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(len*2,40);
+ let seed=27419;for(let i=0;i<len;i++){const t=i/rate;let v=0;for(const n of expected){const age=t-n.start;if(age<0||t>=n.end)continue;const hz=440*2**((n.midi-69)/12),env=Math.min(1,age/.008,(n.end-t)/.018)*Math.exp(-age*1.5);v+=.16*env*(Math.sin(2*Math.PI*hz*age)+.16*Math.sin(4*Math.PI*hz*age)+.05*Math.sin(6*Math.PI*hz*age));}const pulse=t%0.5;seed=(Math.imul(seed,1664525)+1013904223)>>>0;v+=(seed/4294967296-.5)*(.016+.18*Math.exp(-pulse*40));v+=.20*Math.exp(-pulse*34)*Math.sin(2*Math.PI*(52*pulse+2.5*(1-Math.exp(-pulse*35))));b.writeInt16LE(Math.round(Math.max(-1,Math.min(1,v))*32767),44+2*i);}
+ await page.getByLabel('Upload audio').setInputFiles({name:'Noisy polyphonic benchmark.wav',mimeType:'audio/wav',buffer:b});await expect(page.getByRole('heading',{name:'Noisy polyphonic benchmark'})).toBeVisible({timeout:150000});
+ const notes=await page.evaluate(async()=>{const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('vivikeys',1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});return new Promise((resolve,reject)=>{const r=db.transaction('songs').objectStore('songs').getAll();r.onsuccess=()=>{db.close();resolve(r.result.find(x=>x.title==='Noisy polyphonic benchmark')?.notes||[]);};r.onerror=reject;});});
+ const used=new Set(),errors=[];for(const n of expected){const i=notes.map((x,i)=>({i,error:x.midi===n.midi&&!used.has(i)?Math.abs(x.start-n.start):Infinity})).sort((a,b)=>a.error-b.error)[0];if(i&&i.error<=.15){used.add(i.i);errors.push(i.error);}}
+ const metrics={expected:expected.length,detected:notes.length,matched:used.size,precision:used.size/Math.max(1,notes.length),recall:used.size/expected.length,meanOnsetErrorMs:errors.length?Math.round(errors.reduce((a,b)=>a+b,0)*1000/errors.length):null};
+ console.log('Noisy polyphonic benchmark: '+JSON.stringify(metrics));
+ expect(used.size).toBeGreaterThanOrEqual(4);expect(metrics.precision).toBeGreaterThanOrEqual(.5);
 });

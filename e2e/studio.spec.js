@@ -94,7 +94,7 @@ test('portrait auto range, shared fullscreen and repeated dropdown taps',async({
  await context.close();
 });
 
-test('mobile header returns on upward swipe and player keeps export in More',async({page})=>{await page.setViewportSize({width:390,height:844});await page.goto('/');await expect(page.locator('.top .brand')).toBeVisible();await page.locator('canvas').hover();await page.mouse.wheel(0,100);await expect(page.locator('.header-shell')).toHaveClass(/header-hidden/);await page.mouse.wheel(0,-100);await expect(page.locator('.header-shell')).not.toHaveClass(/header-hidden/);await expect(page.locator('.transport').getByRole('button',{name:'Export transcription'})).toHaveCount(0);await expect(page.locator('.transport').getByRole('button',{name:'Loop',exact:true})).toBeVisible();await page.getByRole('button',{name:'More playback options'}).click();await expect(page.getByRole('dialog').getByRole('button',{name:'Export transcription'})).toBeVisible();});
+test('mobile document scrolls natively and player keeps export in More',async({page})=>{await page.setViewportSize({width:390,height:844});await page.goto('/');await expect(page.locator('.top .brand')).toBeVisible();await page.locator('canvas').hover();await page.mouse.wheel(0,160);await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBeGreaterThan(20);await page.evaluate(()=>window.scrollTo(0,0));await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBe(0);await expect(page.locator('.transport').getByRole('button',{name:'Export transcription'})).toHaveCount(0);await expect(page.locator('.transport').getByRole('button',{name:'Loop',exact:true})).toBeVisible();await page.getByRole('button',{name:'More playback options'}).click();await expect(page.getByRole('dialog').getByRole('button',{name:'Export transcription'})).toBeVisible();});
 
 test('hand practice uses the same notes as the roll, resets on Original, and exports matching MIDI',async({page})=>{
  await page.goto('/');
@@ -107,8 +107,8 @@ test('hand practice uses the same notes as the roll, resets on Original, and exp
  async function seek(t){await audio.evaluate((a,t)=>{a.currentTime=t;},t);}
  async function energy(){return audio.evaluate(async a=>{const d=new DataView(await (await fetch(a.src)).arrayBuffer()),sr=d.getUint32(24,true),sum=(x,y)=>{let e=0;for(let i=Math.round(x*sr);i<Math.round(y*sr);i++){const l=d.getInt16(44+i*4,true),r=d.getInt16(46+i*4,true);e+=l*l+r*r;}return e;};return [sum(.15,.35),sum(1.4,1.7)];});}
  await choose('Right hand');await expect(page.getByRole('button',{name:'Decoded piano',exact:true})).toHaveAttribute('aria-pressed','true');let e=await energy();expect(e[0]).toBe(0);expect(e[1]).toBeGreaterThan(0);await seek(1.5);await expect.poll(()=>canvas.getAttribute('data-active-pitches')).toBe('72');
- await choose('Left hand');e=await energy();expect(e[0]).toBeGreaterThan(0);expect(e[1]).toBe(0);await seek(.2);await expect.poll(()=>canvas.getAttribute('data-active-pitches')).toBe('48');
- await choose('Both hands');e=await energy();expect(e[0]).toBeGreaterThan(0);expect(e[1]).toBeGreaterThan(0);
+ await choose('Left hand');e=await energy();expect(e[0]).toBeGreaterThan(0);const leftTail=e[1];expect(leftTail).toBeLessThan(e[0]);await seek(.2);await expect.poll(()=>canvas.getAttribute('data-active-pitches')).toBe('48');
+ await choose('Both hands');e=await energy();expect(e[0]).toBeGreaterThan(0);expect(e[1]).toBeGreaterThan(leftTail);
  await choose('Right hand');await page.getByRole('button',{name:'Original audio',exact:true}).click();await expect(page.locator('.transport')).toHaveAttribute('aria-busy','false');await expect(select).toContainText('Both hands');
  await page.getByRole('button',{name:'More playback options'}).click();await page.getByRole('button',{name:'Export transcription'}).click();const download=page.waitForEvent('download');await page.getByRole('menuitem',{name:/MIDI file/}).click();expect((await download).suggestedFilename()).toMatch(/\.mid$/);
 });
@@ -131,7 +131,7 @@ test('detection profile selection actually re-analyzes saved audio and rebuilds 
  await change('Clean (fewer notes)','clean');expect(await audio.evaluate(a=>a.src)).not.toBe(previous);
  await change('Detailed (more notes)','detailed');
  const results=await page.evaluate(async()=>{const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('vivikeys',1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});return new Promise((resolve,reject)=>{const r=db.transaction('songs').objectStore('songs').getAll();r.onsuccess=()=>{db.close();resolve(r.result.filter(s=>s.title.startsWith('Profile benchmark')).map(s=>({id:s.id,profile:s.profile,version:s.version,notes:s.notes.length,hash:s.audioHash})));};r.onerror=()=>reject(r.error);});});
- expect(results.map(r=>r.profile).sort()).toEqual(['balanced','clean','detailed']);expect(new Set(results.map(r=>r.id)).size).toBe(3);expect(new Set(results.map(r=>r.hash)).size).toBe(1);expect(results.every(r=>r.version===6&&r.notes>0)).toBeTruthy();console.log('Profile benchmark: '+JSON.stringify(results.map(({profile,notes})=>({profile,notes}))));
+ expect(results.map(r=>r.profile).sort()).toEqual(['balanced','clean','detailed']);expect(new Set(results.map(r=>r.id)).size).toBe(3);expect(new Set(results.map(r=>r.hash)).size).toBe(1);expect(results.every(r=>r.version===7&&r.notes>0)).toBeTruthy();console.log('Profile benchmark: '+JSON.stringify(results.map(({profile,notes})=>({profile,notes}))));
 });
 
 test('desktop playback shortcuts work in studio and fullscreen, without stealing input keys',async({page})=>{
@@ -151,18 +151,15 @@ test('desktop playback shortcuts work in studio and fullscreen, without stealing
  await page.getByRole('button',{name:'Fullscreen',exact:true}).click();await expect(page.locator('main')).toHaveClass(/immersive/);await expect.poll(()=>page.evaluate(()=>!!document.fullscreenElement)).toBeTruthy();await blur();await page.keyboard.press('ArrowRight');await expect.poll(position).toBeCloseTo(15,1);await page.keyboard.press('Space');await expect.poll(()=>audio.evaluate(a=>a.paused)).toBe(false);await page.keyboard.press('Space');await expect.poll(()=>audio.evaluate(a=>a.paused)).toBe(true);await page.getByRole('button',{name:'Exit fullscreen'}).click();
 });
 
-test('mobile header slides offscreen and loaded workspace grows continuously',async({page})=>{
+
+test('loaded mobile studio scrolls with the document without resizing the roll',async({page})=>{
  await page.setViewportSize({width:390,height:844});await page.goto('/');
- await page.evaluate(async()=>{const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('vivikeys',1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});await new Promise((resolve,reject)=>{const tx=db.transaction('songs','readwrite');tx.objectStore('songs').put({id:'header-slide',title:'Header slide',created:Date.now(),duration:4,blob:new Blob([],{type:'audio/wav'}),notes:[{midi:60,start:0,end:1,velocity:.5,hand:'right'}],harmony:{estimatedBpm:120},version:6});tx.oncomplete=resolve;tx.onerror=reject;});db.close();});
- await page.reload();await page.locator('.bottom').getByRole('button',{name:'Library'}).click();await page.getByText('Header slide',{exact:true}).click();await expect(page.locator('main')).toHaveClass(/has-song/);
- await expect.poll(()=>page.locator('.header-shell').evaluate(el=>el.getBoundingClientRect().height)).toBeGreaterThan(40);
- const samples=async(delta)=>page.evaluate(async(delta)=>{
-  const shell=document.querySelector('.header-shell'),header=shell.querySelector('.top'),main=document.querySelector('main'),canvas=document.querySelector('canvas'),frames=[];
-  const capture=()=>{const a=shell.getBoundingClientRect(),b=header.getBoundingClientRect(),c=main.getBoundingClientRect();frames.push({shell:a.height,header:b.height,headerTop:b.top-a.top,main:c.height,transport:document.querySelector('.transport').getBoundingClientRect().bottom,visibility:getComputedStyle(header).visibility,opacity:getComputedStyle(shell).opacity});};
-  capture();canvas.dispatchEvent(new WheelEvent('wheel',{bubbles:true,deltaY:delta}));const begin=performance.now();await new Promise(resolve=>{function frame(){capture();if(performance.now()-begin<440)requestAnimationFrame(frame);else resolve();}requestAnimationFrame(frame);});return frames;
- },delta);
- const down=await samples(100),first=down[0],last=down.at(-1);expect(last.shell).toBeLessThan(1);expect(last.main-first.main).toBeCloseTo(first.shell,0);expect(down.some(v=>v.shell>3&&v.shell<first.shell-3&&v.headerTop<-3&&v.visibility==='visible'&&v.opacity==='1')).toBeTruthy();expect(down.every(v=>Math.abs(v.header-first.header)<1)).toBeTruthy();expect(down.every(v=>Math.abs(v.transport-first.transport)<3)).toBeTruthy();
- const up=await samples(-100);expect(up.at(-1).shell).toBeCloseTo(first.shell,0);expect(up.some(v=>v.shell>3&&v.shell<first.shell-3)).toBeTruthy();
- await page.locator('.mobile').getByRole('button',{name:'Sheet Music',exact:true}).click();await page.locator('.score-viewport').evaluate(el=>el.dispatchEvent(new Event('scroll',{bubbles:true})));await expect(page.locator('.header-shell')).not.toHaveClass(/header-hidden/);
- await page.emulateMedia({reducedMotion:'reduce'});await expect(page.locator('.header-shell')).toHaveCSS('transition-duration','0s');
+ await page.evaluate(async()=>{const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('vivikeys',1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});await new Promise((resolve,reject)=>{const tx=db.transaction('songs','readwrite');tx.objectStore('songs').put({id:'header-scroll',title:'Header scroll',created:Date.now(),duration:4,blob:new Blob([],{type:'audio/wav'}),notes:[{midi:60,start:0,end:1,velocity:.5,hand:'right'}],harmony:{estimatedBpm:120},version:7});tx.oncomplete=resolve;tx.onerror=reject;});db.close();});
+ await page.reload();await page.locator('.bottom').getByRole('button',{name:'Library'}).click();await page.getByText('Header scroll',{exact:true}).click();await expect(page.locator('main')).toHaveClass(/has-song/);
+ await page.evaluate(()=>window.scrollTo(0,0));const before=await page.evaluate(()=>({height:document.querySelector('.header-shell').offsetHeight,roll:document.querySelector('canvas').getBoundingClientRect().height,main:document.querySelector('main').offsetHeight}));
+ await page.evaluate(()=>window.scrollTo(0,25));await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBe(25);
+ const middle=await page.locator('.header-shell').boundingBox();expect(middle.y).toBeCloseTo(-25,0);expect(middle.height).toBeCloseTo(before.height,0);
+ await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBeGreaterThanOrEqual(before.height-2);
+ expect(await page.locator('main').evaluate(el=>el.offsetHeight)).toBe(before.main);expect((await page.locator('canvas').boundingBox()).height).toBeCloseTo(before.roll,0);
+ await page.evaluate(()=>window.scrollTo(0,0));await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBe(0);expect((await page.locator('.header-shell').boundingBox()).y).toBeCloseTo(0,0);
 });

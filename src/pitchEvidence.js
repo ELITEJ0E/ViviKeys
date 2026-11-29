@@ -38,11 +38,16 @@ export function verifyPitchEvents(notes,samples,rate,profile='balanced',measure=
  function lowerHarmonic(n){for(const interval of [12,19,24,28,31]){const pitch=n.midi-interval,list=candidates.get(pitch);if(!list)continue;let i=cursors.get(pitch)||0;while(i<list.length&&list[i].end<n.start-.04)i++;cursors.set(pitch,i);for(let j=i;j<list.length&&list[j].start<=n.start+.045;j++){const low=list[j];if(low.end>=n.start-.04&&low.velocity>=n.velocity*.85)return true;}}return false;}
  for(const note of ordered){
   const n={...note};if(isSilentCandidate(samples,rate,n)){diagnostics.silent++;continue;}const e=measure(samples,rate,n),last=groups.get(n.midi);
-  const hasAttack=e.after>=p.minAttack&&e.rise>=p.rise;
+  // A confidently distinct model onset can be masked by a sustaining piano
+  // string. Require actual pitch energy and a modest independent increase;
+  // do not accept a model onset alone or simply a drum transient.
+  const independentModelAttack=n.retrigger===true&&n.onsetConfidence>=(profile==='clean'?.80:.72)&&e.after>=p.minAttack*2&&e.rise>=(profile==='clean'?1.18:1.10)&&e.prominence>=(profile==='clean'?1.20:1.08);
+  const hasAttack=e.after>=p.minAttack&&e.rise>=p.rise||independentModelAttack;
   const contiguous=last&&n.start-last.end<=p.maxGap&&n.start>=last.start;
   // A held pitch may be repeatedly marked by drum/accompaniment pulses.
   // Chain continuations only while there is no independent pitch attack.
   if(contiguous&&!hasAttack){last.end=Math.max(last.end,n.end);last.velocity=Math.max(last.velocity,n.velocity);diagnostics.merged++;continue;}
+  if(last&&last.end>n.start)last.end=n.start;
   // Only reject weak, spectrally ambiguous candidates that can be explained
   // by a concurrent lower harmonic. Never reject a pitch merely for being
   // frequent, being D4, or occurring as part of a chord.
@@ -51,7 +56,7 @@ export function verifyPitchEvents(notes,samples,rate,profile='balanced',measure=
   if(hasAttack)diagnostics.confirmed++;
   groups.set(n.midi,n);out.push(n);
  }
- return {notes:out,diagnostics};
+ return {notes:out.filter(n=>n.end-n.start>=.025),diagnostics};
 }
 
 // Recover overlooked model candidates only if the original waveform independently

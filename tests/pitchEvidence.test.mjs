@@ -11,3 +11,22 @@ test('silent-gap ghost note is removed without suppressing a quiet genuine tone'
 
 test('recover omitted independently struck notes from quieter model candidates',()=>{const notes=[n(62,.1,.3)],candidates=[n(62,.1,.3),n(65,.5,.8,.22),n(69,1,1.3,.2),n(70,1.5,1.7,.2)];const wave=audio([[62,.1,.3,.1],[65,.5,.8,.04],[69,1,1.3,.025]]);const r=recoverPitchEvents(verifyPitchEvents(notes,wave,rate,'clean'),candidates,wave,rate,'clean');assert.deepEqual(r.notes.map(n=>n.midi),[62,65,69]);assert.equal(r.diagnostics.recovered,2);});
 test('recovery never duplicates an existing attack or invents a weak simultaneous harmonic',()=>{const notes=[n(48,.1,.6,.8),n(62,.7,1,.7)],candidates=[n(60,.1,.4,.3),n(62,.72,1,.5),n(65,1.2,1.5,.4)];const r=recoverPitchEvents({notes,diagnostics:{}},candidates,[],rate,'clean',()=>({rise:3,after:.01,prominence:1.6}));assert.deepEqual(r.notes.map(n=>n.midi),[48,62,65]);assert.equal(r.diagnostics.recovered,1);});
+
+test('strong independent model reattack survives sustaining pitch energy, weak continuation merges',()=>{
+ const first={...n(62,.1,.5),onsetConfidence:.92},repeat={...n(62,.5,.85),onsetConfidence:.91,retrigger:true},fragment={...n(62,.85,1.1),onsetConfidence:.22,retrigger:false};
+ const wave=audio([[62,.1,.5,.10],[62,.5,1.1,.12]]);
+ const evidence=(samples,rate,n)=>({after:.03,rise:n.start===.1?4:1.20,prominence:1.4});
+ const r=verifyPitchEvents([first,repeat,fragment],wave,rate,'clean',evidence);
+ assert.deepEqual(r.notes.map(n=>[n.start,n.end]),[[.1,.5],[.5,1.1]]);assert.equal(r.diagnostics.merged,1);
+});
+test('model retrigger alone cannot turn a steady sustained pitch into repeated strikes',()=>{
+ const notes=[n(62,.1,.5),{...n(62,.5,.9),onsetConfidence:.99,retrigger:true}];
+ const r=verifyPitchEvents(notes,audio([[62,.1,.9,.1]]),rate,'balanced',()=>({after:.02,rise:1.01,prominence:2}));assert.equal(r.notes.length,1);assert.equal(r.notes[0].end,.9);
+});
+test('polyphonic overlapping attacks retain separate pitches and same-key timing',()=>{
+ const expected=[n(48,.1,.8),n(60,.1,.4),n(64,.1,.7),n(60,.46,.85),n(67,.55,.95)];
+ const wave=audio(expected.map((x,i)=>[x.midi,x.start,x.end,.10+i*.013]),1.2);
+ const candidates=[...expected,n(60,.40,.46,.2)];
+ const r=verifyPitchEvents(candidates,wave,rate,'balanced');
+ for(const n of expected)assert.ok(r.notes.some(x=>x.midi===n.midi&&Math.abs(x.start-n.start)<.04),'missing '+n.midi+' at '+n.start);
+});

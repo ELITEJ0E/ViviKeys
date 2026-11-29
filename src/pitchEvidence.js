@@ -90,12 +90,24 @@ export function recoverPitchEvents(verified,candidates,samples,rate,profile='bal
  function add(n){if(!byPitch.has(n.midi))byPitch.set(n.midi,[]);byPitch.get(n.midi).push(n);}
  result.forEach(add);
  for(const c of [...candidates].sort((a,b)=>a.start-b.start||a.midi-b.midi)){
-  if(c.end-c.start<(clean?.075:.05)||c.velocity<(clean?.12:.075))continue;
+  if(c.end-c.start<(clean?.075:.035)||c.velocity<(clean?.12:.055))continue;
   const same=byPitch.get(c.midi)||[];
-  if(same.some(n=>Math.abs(n.start-c.start)<.065||Math.min(n.end,c.end)-Math.max(n.start,c.start)>.025))continue;
+  // A short, genuinely re-struck key can overlap a long predicted hold.
+  // Near-identical onsets are duplicates. An overlapping independent attack
+  // is allowed only with strong model onset evidence and later acoustic checks.
+  const duplicate=same.some(n=>Math.abs(n.start-c.start)<(clean?.065:.042));
+  const overlaps=same.filter(n=>Math.min(n.end,c.end)-Math.max(n.start,c.start)>.025);
+  const repeat=!clean&&overlaps.length>0&&c.retrigger===true&&(c.onsetConfidence??0)>=.78&&overlaps.every(n=>n.start<c.start-.06);
+  if(duplicate||overlaps.length&&!repeat)continue;
   if(isSilentCandidate(samples,rate,c))continue;
   const e=measure(samples,rate,c),rise=clean?1.7:1.45;
-  if(e.rise<rise||e.after<(clean?.00025:.00015)||e.prominence<(clean?1.38:1.2))continue;
+  const confident=!clean&&(c.onsetConfidence??0)>=.67;
+  // Quiet notes and short attacks can lack a large absolute amplitude or
+  // a long stable fundamental. Lower those gates only when the model and
+  // a concentrated, rising pitch agree; retain Clean's old strict gates.
+  const supportedQuiet=confident&&e.rise>=1.20&&e.after>=.000065&&e.prominence>=1.10&&Number.isFinite(e.tonality)&&e.tonality>=.13;
+  if(!supportedQuiet&&(e.rise<rise||e.after<(clean?.00025:.00015)||e.prominence<(clean?1.38:1.2)))continue;
+  if(repeat&&(!supportedQuiet||e.rise<1.25))continue;
   if(Number.isFinite(e.tonality)&&e.tonality<(clean?.14:.10)&&((c.onsetConfidence??0)<.62||e.persistence<.4))continue;
   if(Number.isFinite(e.persistence)&&e.persistence<.22&&(c.onsetConfidence??0)<.55)continue;
   // A newly struck lower note can explain a coincident upper harmonic. Require
@@ -105,7 +117,8 @@ export function recoverPitchEvents(verified,candidates,samples,rate,profile='bal
    const lower=byPitch.get(c.midi-interval)||[];
    if(lower.some(n=>Math.abs(n.start-c.start)<.065&&n.velocity>=c.velocity*.9)){harmonic=true;break;}
   }
-  if(harmonic&&(c.velocity<.65||e.prominence<2.2))continue;
+  if(harmonic&&(c.velocity<.65||e.prominence<2.2)&&!(confident&&c.onsetConfidence>=.85&&e.prominence>=1.55&&e.rise>=1.65&&e.tonality>=.15))continue;
+  if(repeat)for(const old of overlaps)old.end=Math.min(old.end,c.start);
   const n={...c,retrigger:true,attackRise:Math.min(100,e.rise),recovered:true};add(n);result.push(n);diagnostics.recovered++;
  }
  return {notes:result.sort((a,b)=>a.start-b.start||a.midi-b.midi),diagnostics};

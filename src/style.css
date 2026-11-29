@@ -222,3 +222,7 @@ main.immersive.roll-mode.has-song,main.immersive.score-mode.has-song{height:100d
 .roll-strip{height:100%;position:relative;min-width:100%}
 .roll-canvas .roll-scroll canvas,main.immersive .roll-canvas .roll-scroll canvas,main.roll-mode.has-song .roll-canvas .roll-scroll canvas{position:sticky!important;inset:auto!important;left:0!important;top:0!important;display:block;max-width:none;touch-action:pan-x pan-y}
 @media(max-width:750px){.roll-mode .workbar .octave-controls{display:flex;gap:2px}.roll-mode .workbar .inline{flex-wrap:wrap}}
+
+/* Pinch acts only inside the piano roll; normal single-finger page/rail scrolling stays native. */
+.roll-zoom-controls{display:flex;align-items:center;gap:2px;flex:none}.roll-zoom-controls .vk-button{min-height:30px;min-width:27px;padding:3px 5px;font-variant-numeric:tabular-nums}.roll-zoom-controls .vk-button[aria-label="Reset piano roll zoom"]{min-width:44px;font-size:10px}.roll-scroll,.roll-scroll canvas{touch-action:pan-x pan-y}.roll-scroll{overflow-anchor:none}
+@media(max-width:750px){.roll-mode .workbar.sub{flex-wrap:nowrap;gap:4px}.roll-mode .workbar.sub .roll-detail{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.roll-zoom-controls .vk-button{min-height:27px;min-width:25px;padding:3px 4px}}

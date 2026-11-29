@@ -16,7 +16,7 @@ export function decodeNotes({frames,onsets,cols=88,samples,rate=22050,duration,p
  if(profile==='detailed')return verifyPitchEvents(notes,samples,rate,profile);
  // The global Melodia search repeatedly scans the entire matrix. Use a
  // bounded onset-driven recovery pass instead of that second global scan.
- const recovery=timed(decode(profile==='clean'?.38:.32,.25,4,true,false),'detailed');
+ const recovery=timed(decode(profile==='clean'?.38:.26,profile==='clean'?.25:.22,profile==='clean'?4:3,true,false),'detailed');
  const cache=new Map(),measure=(wave,hz,n)=>{const key=n.midi+':'+n.start+':'+n.end;let e=cache.get(key);if(!e){e=measureAttack(wave,hz,n);cache.set(key,e);}return e;};
  return recoverPitchEvents(verifyPitchEvents(notes,samples,rate,profile,measure),recovery,samples,rate,profile,measure);
 }

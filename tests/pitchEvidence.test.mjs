@@ -43,3 +43,18 @@ test('simultaneous weak overtone is not mistaken for a separate key, strong octa
  const rejected=verifyPitchEvents(notes,wave,rate,'balanced',e);assert.equal(rejected.notes.length,1);assert.equal(rejected.diagnostics.overtones,1);
  assert.equal(verifyPitchEvents([notes[0],{...notes[1],onsetConfidence:.93}],wave,rate,'balanced',e).notes.length,2);
 });
+
+test('balanced recovers a quiet short model-supported note without accepting diffuse noise',()=>{
+ const quiet={...n(69,.5,.545,.06),onsetConfidence:.8},noise={...n(70,.8,.845,.06),onsetConfidence:.3};
+ const wave=audio([[69,.5,.545,.001],[70,.8,.845,.001]],1.2);
+ const evidence=(s,r,x)=>x.midi===69?{after:.0001,rise:1.3,prominence:1.15,tonality:.2,persistence:.5}:{after:.0001,rise:1.3,prominence:1.05,tonality:.03,persistence:.1};
+ const verified={notes:[],diagnostics:{}};
+ assert.deepEqual(recoverPitchEvents(verified,[quiet,noise],wave,rate,'balanced',evidence).notes.map(x=>x.midi),[69]);
+ assert.equal(recoverPitchEvents(verified,[quiet,noise],wave,rate,'clean',evidence).notes.length,0);
+});
+test('strong overlapping reattack splits a long held note, weak duplicate cannot',()=>{
+ const original=n(60,.1,.9),repeat={...n(60,.5,.75,.3),retrigger:true,onsetConfidence:.89},weak={...n(60,.7,.82,.2),retrigger:true,onsetConfidence:.3};
+ const wave=audio([[60,.1,.9,.1]],1.2),evidence=()=>({after:.01,rise:1.4,prominence:1.5,tonality:.3,persistence:.7});
+ const result=recoverPitchEvents({notes:[original],diagnostics:{}},[repeat,weak],wave,rate,'balanced',evidence);
+ assert.deepEqual(result.notes.map(x=>[x.start,x.end]),[[.1,.5],[.5,.75]]);assert.equal(original.end,.9);
+});

@@ -131,7 +131,7 @@ test('detection profile selection actually re-analyzes saved audio and rebuilds 
  await change('Clean (fewer notes)','clean');expect(await audio.evaluate(a=>a.src)).not.toBe(previous);
  await change('Detailed (more notes)','detailed');
  const results=await page.evaluate(async()=>{const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('vivikeys',1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});return new Promise((resolve,reject)=>{const r=db.transaction('songs').objectStore('songs').getAll();r.onsuccess=()=>{db.close();resolve(r.result.filter(s=>s.title.startsWith('Profile benchmark')).map(s=>({id:s.id,profile:s.profile,version:s.version,notes:s.notes.length,hash:s.audioHash,timing:s.diagnostics?.timings})));};r.onerror=()=>reject(r.error);});});
- expect(results.map(r=>r.profile).sort()).toEqual(['balanced','clean','detailed']);expect(new Set(results.map(r=>r.id)).size).toBe(3);expect(new Set(results.map(r=>r.hash)).size).toBe(1);expect(results.every(r=>r.version===8&&r.notes>0)).toBeTruthy();expect(results.filter(r=>r.profile!=='balanced').every(r=>r.timing?.cached===true)).toBeTruthy();console.log('Profile benchmark: '+JSON.stringify(results.map(({profile,notes,timing})=>({profile,notes,timing}))));
+ expect(results.map(r=>r.profile).sort()).toEqual(['balanced','clean','detailed']);expect(new Set(results.map(r=>r.id)).size).toBe(3);expect(new Set(results.map(r=>r.hash)).size).toBe(1);expect(results.every(r=>r.version===9&&r.notes>0)).toBeTruthy();expect(results.filter(r=>r.profile!=='balanced').every(r=>r.timing?.cached===true)).toBeTruthy();console.log('Profile benchmark: '+JSON.stringify(results.map(({profile,notes,timing})=>({profile,notes,timing}))));
 });
 
 test('desktop playback shortcuts work in studio and fullscreen, without stealing input keys',async({page})=>{
@@ -207,4 +207,19 @@ test('polyphonic recording with percussion and broadband noise measures extra no
  const metrics={expected:expected.length,detected:notes.length,matched:used.size,precision:used.size/Math.max(1,notes.length),recall:used.size/expected.length,meanOnsetErrorMs:errors.length?Math.round(errors.reduce((a,b)=>a+b,0)*1000/errors.length):null};
  console.log('Noisy polyphonic benchmark: '+JSON.stringify(metrics));
  expect(used.size).toBeGreaterThanOrEqual(4);expect(metrics.precision).toBeGreaterThanOrEqual(.5);
+});
+
+test('pinch and trackpad zoom preserve keyboard anchor, playback time and native page scale',async({browser})=>{
+ const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});const page=await context.newPage();await page.goto('/');
+ const roll=page.getByRole('region',{name:'Scrollable piano keyboard'}),canvas=page.locator('canvas'),select=page.getByRole('combobox',{name:'Keyboard range'});
+ await select.tap();await page.getByRole('option',{name:'3 octaves',exact:true}).tap();
+ const ratio=()=>roll.evaluate(el=>Number(el.dataset.zoom));const initial=await ratio(),box=await roll.boundingBox(),session=await context.newCDPSession(page),cx=box.x+box.width/2,cy=box.y+Math.min(80,box.height/2);
+ const pinch=async(a,b)=>{const pts=d=>[{x:cx-d,y:cy,id:0},{x:cx+d,y:cy,id:1}];await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:pts(a)});for(let i=1;i<=8;i++){await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:pts(a+(b-a)*i/8)});await page.waitForTimeout(16);}await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});};
+ await pinch(35,70);await expect.poll(ratio).toBeGreaterThan(initial*1.4);const expanded=await ratio();await pinch(70,35);await expect.poll(ratio).toBeLessThan(expanded*.8);
+ expect(await page.evaluate(()=>visualViewport.scale)).toBeCloseTo(1,1);expect(await page.locator('audio').evaluate(a=>a.currentTime)).toBe(0);
+ await page.getByRole('button',{name:'Reset piano roll zoom'}).tap();await expect.poll(ratio).toBeCloseTo(initial,1);await context.close();
+ const desktop=await browser.newContext({viewport:{width:1280,height:800}});const p=await desktop.newPage();await p.goto('/');const d=p.getByRole('region',{name:'Scrollable piano keyboard'});
+ await p.getByRole('combobox',{name:'Keyboard range'}).click();await p.getByRole('option',{name:'3 octaves',exact:true}).click();
+ await d.hover();const old=await d.evaluate(el=>Number(el.dataset.zoom));const pos=await d.boundingBox();await p.mouse.move(pos.x+pos.width/2,pos.y+50);await p.keyboard.down('Control');await p.mouse.wheel(0,-90);await p.keyboard.up('Control');await expect.poll(()=>d.evaluate(el=>Number(el.dataset.zoom))).toBeGreaterThan(old);
+ await p.getByRole('button',{name:'Zoom out piano roll'}).click();await expect.poll(()=>d.evaluate(el=>Number(el.dataset.zoom))).toBeLessThan(old*2.1);await p.getByRole('button',{name:'Reset piano roll zoom'}).click();await expect.poll(()=>d.evaluate(el=>Number(el.dataset.zoom))).toBeCloseTo(old,1);await desktop.close();
 });

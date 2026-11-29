@@ -34,7 +34,7 @@ function Score({song,time,playing,active=true,fullscreenActions}){
  }
  useEffect(()=>{
   let disposed=false;setError('');setReady(false);engine.current=null;positions.current=[];index.current=0;
-  const box=ref.current;box.replaceChildren();if(!song?.notes.length)return;
+  const box=ref.current;box.replaceChildren();box.dataset.renderCount='0';if(!song?.notes.length)return;
   const host=document.createElement('div');host.className='score-engraving';box.append(host);
   (async()=>{try{
    const {OpenSheetMusicDisplay}=await import('opensheetmusicdisplay');if(disposed)return;
@@ -48,7 +48,7 @@ function Score({song,time,playing,active=true,fullscreenActions}){
   if(!ready||!engine.current)return;const s=engine.current;
   function render(){try{
    if(!ref.current?.clientWidth)return;
-   s.Zoom=zoom;s.render();s.cursor.wantedZIndex=3;s.cursor.show();positions.current=getPositions(s.cursor);index.current=0;
+   s.Zoom=zoom;s.render();ref.current.dataset.renderCount=String(Number(ref.current.dataset.renderCount||0)+1);s.cursor.wantedZIndex=3;s.cursor.show();positions.current=getPositions(s.cursor);index.current=0;
    if(latest.current.active)sync(latest.current.time,latest.current.playing&&follow,true);setRevision(v=>v+1);
   }catch(e){setError('Could not render score: '+e.message);}}
   render();lastWidth.current=ref.current.clientWidth;

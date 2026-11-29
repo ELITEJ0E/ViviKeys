@@ -244,3 +244,6 @@ html[data-theme=light] .seg{background:#e8edf4;border:1px solid #dbe1ea}html[dat
 html[data-theme=light] .bottom .vk-button.selected{background:#e4efff!important;color:#1d5fb8!important}
 @media(prefers-color-scheme:light){html[data-theme=system] .seg{background:#e8edf4;border:1px solid #dbe1ea}html[data-theme=system] .seg .vk-button.selected{background:#fff!important;color:#1d5fb8!important;box-shadow:0 1px 3px #223a5517,0 0 0 1px #cbd5e1!important}html[data-theme=system] .bottom .vk-button.selected{background:#e4efff!important;color:#1d5fb8!important}}
 @media print{.studio-panel.cached{display:none!important}.studio-panel.active,.studio-panel.active>.score{display:block!important;position:static!important;overflow:visible!important;height:auto!important}.studio-panel.active .score-viewport{height:auto!important;overflow:visible!important}}
+
+html[data-theme=light] .roll-scroll{scrollbar-color:#9daec6 transparent}html[data-theme=light] .workspace canvas{background:#eef2f8}
+@media(prefers-color-scheme:light){html[data-theme=system] .roll-scroll{scrollbar-color:#9daec6 transparent}html[data-theme=system] .workspace canvas{background:#eef2f8}}

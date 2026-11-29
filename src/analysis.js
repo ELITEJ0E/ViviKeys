@@ -27,10 +27,11 @@ async function decode(b){if(!b.size||b.size>MAX)throw Error('Select audio under 
 function harmony(a,signal,progress){return new Promise((resolve,reject)=>{const w=new Worker(new URL('./legacy/audio/analyzerWorker.ts',import.meta.url),{type:'module'});let ended=false;const finish=(err,val)=>{if(ended)return;ended=true;clearTimeout(timer);signal.removeEventListener('abort',abort);w.terminate();err?reject(err):resolve(val);};const abort=()=>finish(new DOMException('Cancelled','AbortError'));const timer=setTimeout(()=>finish(Error('Harmony analysis timed out')),240000);signal.addEventListener('abort',abort,{once:true});if(signal.aborted)return abort();w.onerror=e=>finish(Error(e.message||'Harmony worker failed'));w.onmessage=({data})=>{if(data.type==='progress')progress(data.message,Math.round(data.percent*.45));if(data.type==='result')finish(null,data.analysis);if(data.type==='error')finish(Error(data.error));};const l=a.getChannelData(0),r=a.numberOfChannels>1?a.getChannelData(1):null,mono=new Float32Array(l.length),side=r?new Float32Array(l.length):null;for(let i=0;i<l.length;i++){mono[i]=r?(l[i]+r[i])/2:l[i];if(side)side[i]=(l[i]-r[i])/2;}w.postMessage({channelData:mono,sideChannelData:side,sampleRate:a.sampleRate,duration:a.duration},side?[mono.buffer,side.buffer]:[mono.buffer]);});}
 // One bounded in-memory cache: changing the profile for the same saved
 // Blob does not repeat neural inference or chord extraction.
-let lastInference=null,modelPromise=null,modelIdle=null;
-function releaseModel(){clearTimeout(modelIdle);const old=modelPromise;modelPromise=null;if(old)old.then(async m=>{try{(await m.model)?.dispose();}catch{}}).catch(()=>{});}
-async function pitchModel(){clearTimeout(modelIdle);if(!modelPromise)modelPromise=import('@spotify/basic-pitch').then(({BasicPitch})=>{const m=new BasicPitch(new URL('/model/model.json',location.origin).href);return Promise.resolve(m.model).then(()=>m);});try{return await modelPromise;}catch(e){releaseModel();throw e;}}
-export function warmPitchModel(){void pitchModel().then(()=>{clearTimeout(modelIdle);modelIdle=setTimeout(releaseModel,60000);}).catch(()=>{});}
+let lastInference=null,modelPromise=null,modelIdle=null,modelBusy=0;
+function releaseModel(force=false){if(modelBusy&&!force)return;clearTimeout(modelIdle);const old=modelPromise;modelPromise=null;if(old)old.then(async m=>{try{(await m.model)?.dispose();}catch{}}).catch(()=>{});}
+async function pitchModel(){clearTimeout(modelIdle);if(!modelPromise)modelPromise=import('@spotify/basic-pitch').then(({BasicPitch})=>{const m=new BasicPitch(new URL('/model/model.json',location.origin).href);return Promise.resolve(m.model).then(()=>m);});try{return await modelPromise;}catch(e){releaseModel(true);throw e;}}
+function scheduleModelRelease(){clearTimeout(modelIdle);if(!modelBusy)modelIdle=setTimeout(releaseModel,60000);}
+export function warmPitchModel(){if(modelBusy)return;void pitchModel().then(scheduleModelRelease).catch(()=>{});}
 function decodeInWorker(data,signal){
  return new Promise((resolve,reject)=>{
   const worker=new Worker(new URL('./noteDecode.worker.js',import.meta.url),{type:'module'});let settled=false;
@@ -56,9 +57,9 @@ export async function analyze(input,signal,progress,profile='balanced'){
   const harmonyStart=performance.now();
   const harmonicTask=harmony(audio,signal,(message,p)=>{hp=Math.min(1,p/45);update(message);}).then(result=>{timings.harmonyMs=Math.round(performance.now()-harmonyStart);hp=1;update('Harmony ready');return {h:result,warning:''};},e=>({h:null,warning:signal.aborted?'':'Harmony unavailable: '+e.message}));
   mark=performance.now();const offline=new OfflineAudioContext(1,Math.ceil(duration*22050),22050),source=offline.createBufferSource();source.buffer=audio;source.connect(offline.destination);source.start();const mono=await offline.startRendering();cancelled(signal);samples=mono.getChannelData(0).slice();timings.resampleMs=Math.round(performance.now()-mark);
-  mark=performance.now();const model=await pitchModel(),fs=[],os=[];
-  try{await model.evaluateModel(samples,(f,o)=>{cancelled(signal);for(const row of f)fs.push(row);for(const row of o)os.push(row);},p=>{np=Math.max(0,Math.min(1,p));update('Transcribing individual notes');});cancelled(signal);frames=pack(fs);onsets=pack(os);}
-  catch(e){releaseModel();throw e;}finally{clearTimeout(modelIdle);modelIdle=setTimeout(releaseModel,60000);}
+  mark=performance.now();const fs=[],os=[];modelBusy++;
+  try{const model=await pitchModel();await model.evaluateModel(samples,(f,o)=>{cancelled(signal);for(const row of f)fs.push(row);for(const row of o)os.push(row);},p=>{np=Math.max(0,Math.min(1,p));update('Transcribing individual notes');});cancelled(signal);frames=pack(fs);onsets=pack(os);}
+  catch(e){releaseModel(true);throw e;}finally{modelBusy--;scheduleModelRelease();}
   timings.modelMs=Math.round(performance.now()-mark);
   // Begin note verification while the independent chord worker finishes.
   const verifyStart=performance.now();verifiedTask=decodeInWorker({frames,onsets,cols:88,samples,rate:22050,duration,profile},signal).then(result=>{timings.noteDecodeMs=Math.round(performance.now()-verifyStart);return {result};},error=>({error}));

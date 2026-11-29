@@ -44,6 +44,13 @@ test('compact sheet follows playback, allows paused browsing, and zooms',async({
  await page.getByRole('button',{name:'Show note names'}).click();await expect(page.locator('.jp-note-name').first()).toBeVisible();
  await page.getByRole('combobox',{name:'Numbered notation hands'}).click();await page.getByRole('option',{name:'Right hand',exact:true}).click();await expect(page.locator('.jp-row.jp-left')).toHaveCount(0);
  await page.locator('audio').evaluate(el=>{el.currentTime=100;});await page.getByRole('button',{name:'Play',exact:true}).click();await expect.poll(()=>jp.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);await expect(page.locator('[data-jp-active=true]').first()).toBeVisible();await page.getByRole('button',{name:'Pause',exact:true}).click();await jp.evaluate(el=>el.scrollTop=0);await page.waitForTimeout(400);expect(await jp.evaluate(el=>el.scrollTop)).toBe(0);
+ // Cached notation must preserve the DOM, settings and render count across switches.
+ await page.locator('.desktop').getByRole('button',{name:'Sheet Music'}).click();await expect(cursor).toBeVisible();await expect(page.getByRole('button',{name:'Fit score'})).toContainText('68%');
+ await page.waitForTimeout(180);const count=await page.locator('.score-host').getAttribute('data-render-count');
+ await page.locator('.score-host').evaluate(el=>el.dataset.cacheProbe='retained');
+ await page.locator('.desktop').getByRole('button',{name:'Piano Roll'}).click();await expect(page.locator('canvas')).toBeVisible();
+ await page.locator('.desktop').getByRole('button',{name:'Jianpu'}).click();await expect(jp).toBeVisible();await expect(page.getByRole('button',{name:'Show note names'})).toHaveAttribute('aria-pressed','true');
+ await page.locator('.desktop').getByRole('button',{name:'Sheet Music'}).click();await expect(cursor).toBeVisible();await expect(page.locator('.score-host')).toHaveAttribute('data-cache-probe','retained');await expect(page.locator('.score-host')).toHaveAttribute('data-render-count',count);
  await page.setViewportSize({width:390,height:844});await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
 });
 

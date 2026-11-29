@@ -150,3 +150,19 @@ test('desktop playback shortcuts work in studio and fullscreen, without stealing
  const select=page.getByRole('combobox',{name:'Playback speed'});await select.click();await page.keyboard.press('ArrowRight');await expect.poll(position).toBeCloseTo(10,1);await page.keyboard.press('Escape');await expect(page.getByRole('listbox')).toHaveCount(0);
  await page.getByRole('button',{name:'Fullscreen',exact:true}).click();await expect(page.locator('main')).toHaveClass(/immersive/);await expect.poll(()=>page.evaluate(()=>!!document.fullscreenElement)).toBeTruthy();await blur();await page.keyboard.press('ArrowRight');await expect.poll(position).toBeCloseTo(15,1);await page.keyboard.press('Space');await expect.poll(()=>audio.evaluate(a=>a.paused)).toBe(false);await page.keyboard.press('Space');await expect.poll(()=>audio.evaluate(a=>a.paused)).toBe(true);await page.getByRole('button',{name:'Exit fullscreen'}).click();
 });
+
+test('mobile header slides offscreen and loaded workspace grows continuously',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await page.goto('/');
+ await page.evaluate(async()=>{const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('vivikeys',1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});await new Promise((resolve,reject)=>{const tx=db.transaction('songs','readwrite');tx.objectStore('songs').put({id:'header-slide',title:'Header slide',created:Date.now(),duration:4,blob:new Blob([],{type:'audio/wav'}),notes:[{midi:60,start:0,end:1,velocity:.5,hand:'right'}],harmony:{estimatedBpm:120},version:6});tx.oncomplete=resolve;tx.onerror=reject;});db.close();});
+ await page.reload();await page.locator('.bottom').getByRole('button',{name:'Library'}).click();await page.getByText('Header slide',{exact:true}).click();await expect(page.locator('main')).toHaveClass(/has-song/);
+ await expect.poll(()=>page.locator('.header-shell').evaluate(el=>el.getBoundingClientRect().height)).toBeGreaterThan(40);
+ const samples=async(delta)=>page.evaluate(async(delta)=>{
+  const shell=document.querySelector('.header-shell'),header=shell.querySelector('.top'),main=document.querySelector('main'),canvas=document.querySelector('canvas'),frames=[];
+  const capture=()=>{const a=shell.getBoundingClientRect(),b=header.getBoundingClientRect(),c=main.getBoundingClientRect();frames.push({shell:a.height,header:b.height,headerTop:b.top-a.top,main:c.height,transport:document.querySelector('.transport').getBoundingClientRect().bottom,visibility:getComputedStyle(header).visibility,opacity:getComputedStyle(shell).opacity});};
+  capture();canvas.dispatchEvent(new WheelEvent('wheel',{bubbles:true,deltaY:delta}));const begin=performance.now();await new Promise(resolve=>{function frame(){capture();if(performance.now()-begin<440)requestAnimationFrame(frame);else resolve();}requestAnimationFrame(frame);});return frames;
+ },delta);
+ const down=await samples(100),first=down[0],last=down.at(-1);expect(last.shell).toBeLessThan(1);expect(last.main-first.main).toBeCloseTo(first.shell,0);expect(down.some(v=>v.shell>3&&v.shell<first.shell-3&&v.headerTop<-3&&v.visibility==='visible'&&v.opacity==='1')).toBeTruthy();expect(down.every(v=>Math.abs(v.header-first.header)<1)).toBeTruthy();expect(down.every(v=>Math.abs(v.transport-first.transport)<3)).toBeTruthy();
+ const up=await samples(-100);expect(up.at(-1).shell).toBeCloseTo(first.shell,0);expect(up.some(v=>v.shell>3&&v.shell<first.shell-3)).toBeTruthy();
+ await page.locator('.mobile').getByRole('button',{name:'Sheet Music',exact:true}).click();await page.locator('.score-viewport').evaluate(el=>el.dispatchEvent(new Event('scroll',{bubbles:true})));await expect(page.locator('.header-shell')).not.toHaveClass(/header-hidden/);
+ await page.emulateMedia({reducedMotion:'reduce'});await expect(page.locator('.header-shell')).toHaveCSS('transition-duration','0s');
+});

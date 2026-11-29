@@ -176,3 +176,17 @@ test('polyphonic recording benchmark measures real model precision, recall and t
  console.log('Polyphonic accuracy benchmark: '+JSON.stringify(metrics));
  expect(used.size).toBeGreaterThanOrEqual(3);expect(notes.length).toBeGreaterThan(0);
 });
+
+test('keyboard native pan preserves zoom and time, supports touch and trackpad',async({browser})=>{
+ const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});const page=await context.newPage();await page.goto('/');
+ const select=page.getByRole('combobox',{name:'Keyboard range'}),roll=page.getByRole('region',{name:'Scrollable piano keyboard'}),canvas=page.locator('canvas');
+ await select.tap();await page.getByRole('option',{name:'3 octaves',exact:true}).tap();await expect(roll).toHaveAttribute('data-pannable','true');
+ const left=()=>roll.evaluate(e=>e.scrollLeft),before=await left(),initialRange=await canvas.getAttribute('data-range');
+ await page.getByRole('button',{name:'Higher octave'}).tap();await expect.poll(left).toBeGreaterThan(before+10);await expect.poll(()=>canvas.getAttribute('data-range')).not.toBe(initialRange);
+ const old=await left();await roll.evaluate(e=>e.scrollBy({left:-35,behavior:'instant'}));await expect.poll(left).toBeLessThan(old);
+ const box=await roll.boundingBox(),session=await context.newCDPSession(page);const x=box.x+box.width*.72,y=box.y+Math.min(box.height*.4,100);
+ const previous=await left();await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});for(let i=1;i<=8;i++){await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x-i*16,y}]});await page.waitForTimeout(16);}await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await expect.poll(left).toBeGreaterThan(previous+15);
+ await expect.poll(()=>page.locator('audio').evaluate(a=>a.currentTime)).toBe(0);
+ await page.setViewportSize({width:1280,height:800});await roll.evaluate(e=>e.scrollLeft=0);await roll.hover();await page.mouse.wheel(140,0);await expect.poll(left).toBeGreaterThan(50);
+ await select.click();await page.getByRole('option',{name:'88 keys',exact:true}).click();await expect(roll).toHaveAttribute('data-pannable','false');await expect.poll(()=>canvas.getAttribute('data-range')).toBe('21:108');await context.close();
+});

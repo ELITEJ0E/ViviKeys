@@ -212,3 +212,13 @@ main.immersive.roll-mode.has-song,main.immersive.score-mode.has-song{height:100d
    A viewport-sized studio plus the normal header can scroll by the header's
    height, leaving the transport clear of the bottom navigation at the end. */
 @media(max-width:750px){#root:has(>main.roll-mode:not(.immersive):not(.import-expanded),>main.score-mode:not(.immersive):not(.import-expanded)){padding-bottom:calc(58px + env(safe-area-inset-bottom))}}
+
+/* Native horizontal piano navigation. A fixed-sized sticky canvas tracks
+   the browser scroll offset; only the invisible rail spans all 88 keys. */
+.roll-canvas{position:relative;min-width:0;overflow:hidden}
+.roll-scroll{position:absolute;inset:0;overflow-x:auto;overflow-y:hidden;touch-action:pan-x pan-y;overscroll-behavior-x:contain;overscroll-behavior-y:auto;scrollbar-width:thin;scrollbar-color:#64748b65 transparent;outline-offset:-2px}
+.roll-scroll::-webkit-scrollbar{height:5px}.roll-scroll::-webkit-scrollbar-thumb{background:#64748b65;border-radius:6px}
+.roll-scroll[data-pannable=true]{cursor:grab}.roll-scroll[data-dragging=true]{cursor:grabbing;user-select:none}
+.roll-strip{height:100%;position:relative;min-width:100%}
+.roll-canvas .roll-scroll canvas,main.immersive .roll-canvas .roll-scroll canvas,main.roll-mode.has-song .roll-canvas .roll-scroll canvas{position:sticky!important;inset:auto!important;left:0!important;top:0!important;display:block;max-width:none;touch-action:pan-x pan-y}
+@media(max-width:750px){.roll-mode .workbar .octave-controls{display:flex;gap:2px}.roll-mode .workbar .inline{flex-wrap:wrap}}

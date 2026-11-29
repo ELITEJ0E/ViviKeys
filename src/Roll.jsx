@@ -6,7 +6,7 @@ import {preparePianoNotes} from './grandPiano.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const whites=(lo,hi)=>keys(lo,hi,1).filter(k=>!k.b).length;
 function firstAtLeast(a,value){let lo=0,hi=a.length;while(lo<hi){const m=(lo+hi)>>1;if(a[m]<value)lo=m+1;else hi=m;}return lo;}
-export default function Roll({song,audio,range,hand,labels,ahead,theme,fullscreen=false,octaveOffset=0,pianoMode=false,navigation,onZoom}){
+export default function Roll({song,audio,range,hand,labels,ahead,theme,fullscreen=false,octaveOffset=0,pianoMode=false,navigation,onZoom,active=true}){
  const ref=useRef(null),scroll=useRef(null),strip=useRef(null),layout=useRef(null),drag=useRef(null),latest=useRef(null),zoom=useRef(null),pinch=useRef(null),onZoomRef=useRef(null);
  const rawNotes=useMemo(()=>(song?.notes||[]).filter(n=>hand==='both'||n.hand===hand),[song?.notes,hand]);
  const notes=useMemo(()=>[...(pianoMode?preparePianoNotes(rawNotes):rawNotes)].sort((a,b)=>a.start-b.start||a.midi-b.midi),[rawNotes,pianoMode]);
@@ -25,7 +25,7 @@ export default function Roll({song,audio,range,hand,labels,ahead,theme,fullscree
    onZoomRef.current?.(Math.round(width/l.w*100));
   }
   function resize(){
-   const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight),portrait=matchMedia('(max-width:750px) and (orientation:portrait)').matches;
+   if(!host.clientWidth||!host.clientHeight)return;const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight),portrait=matchMedia('(max-width:750px) and (orientation:portrait)').matches;
    let target=range==='zoom'?zoomed:range==='wide'?portraitKeyboardRange(rawNotes,octaveOffset):range==='auto'?portrait?portraitRange:focused:focused;
    if(range==='wide'){let lo=clamp(target[0],21,60);target=[lo,lo+48];}
    if(range==='auto'&&!portrait&&target[1]-target[0]>48){let lo=clamp(portraitRange[0],21,60);target=[lo,lo+48];}
@@ -75,7 +75,7 @@ export default function Roll({song,audio,range,hand,labels,ahead,theme,fullscree
   return()=>{host.removeEventListener('wheel',wheel);host.removeEventListener('touchstart',start);host.removeEventListener('touchmove',move);host.removeEventListener('touchend',end);host.removeEventListener('touchcancel',end);host.removeEventListener('gesturestart',gestureStart);host.removeEventListener('gesturechange',gestureChange);host.removeEventListener('gestureend',gestureEnd);};
  },[]);
  useEffect(()=>{
-  let frame,last='';const c=ref.current,ctx=c.getContext('2d'),host=scroll.current;
+  if(!active)return;let frame,last='';const c=ref.current,ctx=c.getContext('2d'),host=scroll.current;
   function draw(){
    frame=requestAnimationFrame(draw);const l=layout.current;if(!l)return;
    const {song,audio,labels,ahead,theme,fullscreen,notes,starts,ends}=latest.current,t=audio.current?.currentTime||0,{w,h,railWidth,all,target}=l,x=host.scrollLeft,dpr=Math.min(2,devicePixelRatio||1);
@@ -100,7 +100,7 @@ export default function Roll({song,audio,range,hand,labels,ahead,theme,fullscree
    c.dataset.range=lo+':'+hi;c.dataset.activePitches=[...active.keys()].sort((a,b)=>a-b).join(',');
   }
   draw();return()=>cancelAnimationFrame(frame);
- },[hand,range,notes,song?.id,labels,ahead,theme,fullscreen]);
+ },[hand,range,notes,song?.id,labels,ahead,theme,fullscreen,active]);
  function down(e){if(e.pointerType!=='mouse'||e.button!==0||scroll.current.scrollWidth<=scroll.current.clientWidth)return;drag.current={id:e.pointerId,x:e.clientX,left:scroll.current.scrollLeft};e.currentTarget.setPointerCapture(e.pointerId);e.currentTarget.dataset.dragging='true';}
  function move(e){const d=drag.current;if(d?.id===e.pointerId){scroll.current.scrollLeft=d.left+d.x-e.clientX;e.preventDefault();}}
  function end(e){if(drag.current?.id===e.pointerId){drag.current=null;delete e.currentTarget.dataset.dragging;}}

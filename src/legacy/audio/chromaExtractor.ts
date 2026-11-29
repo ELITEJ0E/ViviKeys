@@ -12,41 +12,24 @@ const KS_MINOR = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.
 /**
  * In-place Radix-2 Cooley-Tukey FFT
  */
+type FFTStage={length:number,wr:Float64Array,wi:Float64Array};
+const fftPlans=new Map<number,{swaps:Int32Array,stages:FFTStage[]}>();
+function fftPlan(n:number){
+ let plan=fftPlans.get(n);if(plan)return plan;
+ const swaps:number[]=[];let j=0;
+ for(let i=1;i<n;i++){let bit=n>>1;while(j&bit){j^=bit;bit>>=1;}j^=bit;if(i<j)swaps.push(i,j);}
+ const stages:FFTStage[]=[];
+ for(let len=2;len<=n;len<<=1){const half=len>>1,wr=new Float64Array(half),wi=new Float64Array(half),angle=-2*Math.PI/len,wReal=Math.cos(angle),wImag=Math.sin(angle);let ur=1,ui=0;
+  for(let k=0;k<half;k++){wr[k]=ur;wi[k]=ui;const nr=ur*wReal-ui*wImag,ni=ur*wImag+ui*wReal;ur=nr;ui=ni;}stages.push({length:len,wr,wi});
+ }
+ plan={swaps:Int32Array.from(swaps),stages};fftPlans.set(n,plan);return plan;
+}
 export function fft(real: Float32Array, imag: Float32Array): void {
-  const n = real.length;
-  let j = 0;
-  for (let i = 1; i < n; i++) {
-    let bit = n >> 1;
-    while (j & bit) {
-      j ^= bit;
-      bit >>= 1;
-    }
-    j ^= bit;
-    if (i < j) {
-      const tr = real[i]; real[i] = real[j]; real[j] = tr;
-      const ti = imag[i]; imag[i] = imag[j]; imag[j] = ti;
-    }
-  }
-  for (let len = 2; len <= n; len <<= 1) {
-    const halfLen = len >> 1;
-    const angle = (-2 * Math.PI) / len;
-    const wReal = Math.cos(angle);
-    const wImag = Math.sin(angle);
-    for (let i = 0; i < n; i += len) {
-      let uReal = 1, uImag = 0;
-      for (let k = 0; k < halfLen; k++) {
-        const u = i + k;
-        const v = i + k + halfLen;
-        const tReal = uReal * real[v] - uImag * imag[v];
-        const tImag = uReal * imag[v] + uImag * real[v];
-        real[v] = real[u] - tReal; imag[v] = imag[u] - tImag;
-        real[u] += tReal; imag[u] += tImag;
-        const nextUReal = uReal * wReal - uImag * wImag;
-        uImag = uReal * wImag + uImag * wReal;
-        uReal = nextUReal;
-      }
-    }
-  }
+ const n=real.length,{swaps,stages}=fftPlan(n);
+ for(let k=0;k<swaps.length;k+=2){const i=swaps[k],j=swaps[k+1],tr=real[i],ti=imag[i];real[i]=real[j];imag[i]=imag[j];real[j]=tr;imag[j]=ti;}
+ for(const {length:len,wr,wi} of stages){const half=len>>1;
+  for(let i=0;i<n;i+=len){for(let k=0;k<half;k++){const u=i+k,v=u+half,tr=wr[k]*real[v]-wi[k]*imag[v],ti=wr[k]*imag[v]+wi[k]*real[v];real[v]=real[u]-tr;imag[v]=imag[u]-ti;real[u]+=tr;imag[u]+=ti;}}
+ }
 }
 
 /**

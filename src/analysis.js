@@ -1,7 +1,24 @@
-import {extractYouTubeAudio,isValidYouTubeUrl} from './legacy/utils/extractorConfig.ts';import {ANALYSIS_VERSION} from './transcription.js';import {musicLink,isQQMusic} from './musicLinks.js';
+import {extractYouTubeAudio} from './legacy/utils/extractorConfig.ts';import {ANALYSIS_VERSION} from './transcription.js';import {canonicalMusicLink,isQQMusic,youtubeVideoId} from './musicLinks.js';
 const MAX=100*1024*1024;const cancelled=s=>{if(s.aborted)throw new DOMException('Cancelled','AbortError')};
 async function blob(r){if(!r.ok)throw Error('Audio request failed (HTTP '+r.status+').');const type=r.headers.get('content-type')||'';if(!/^(audio\/|video\/|application\/octet-stream)/i.test(type))throw Error('The link did not return an audio file.');if(Number(r.headers.get('content-length'))>MAX)throw Error('Maximum file size is 100 MB.');const b=await r.blob();if(b.size>MAX||!b.size)throw Error('Audio file is empty or too large.');return b;}
-export async function retrieve(url,signal,progress){const u=new URL(musicLink(url));if(u.protocol!=='https:'||u.username||u.password)throw Error('Enter a public HTTPS music URL.');if(isValidYouTubeUrl(u.href)){const r=await extractYouTubeAudio(u.href,{baseUrl:import.meta.env.VITE_EXTRACTOR_API||'/api/youtube',signal,onProgress:e=>progress(e.message,e.pct)});return {blob:r.blob,title:r.title,source:u.href};}
+export async function retrieve(url,signal,progress){const u=new URL(canonicalMusicLink(url));if(u.protocol!=='https:'||u.username||u.password)throw Error('Enter a public HTTPS music URL.');
+const videoId=youtubeVideoId(u.href);
+if(videoId){
+ progress('Retrieving YouTube audio',2);
+ const authorized=import.meta.env.VITE_YOUTUBE_AUTHORIZED_AUDIO_API;
+ // A separately configured service may supply an audio copy the operator
+ // has rights to provide. Never use iframe scraping, cookies or IP rotation.
+ if(authorized){
+  const r=await fetch(authorized,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:u.href,videoId}),signal,credentials:'omit'});
+  if(r.ok){return {blob:await blob(r),title:decodeURIComponent(r.headers.get('X-Video-Title')||'YouTube recording'),artist:decodeURIComponent(r.headers.get('X-Video-Artist')||''),provider:'YouTube',source:u.href};}
+  if(r.status!==404)throw Error('Authorized audio source unavailable (HTTP '+r.status+'). Attach a permitted recording instead.');
+ }
+ try{const r=await extractYouTubeAudio(u.href,{baseUrl:import.meta.env.VITE_EXTRACTOR_API||'/api/youtube',signal,skipWarmup:true,onProgress:e=>progress(e.message,Math.min(4,e.pct||2))});
+ if(r.blob.size>MAX||!r.blob.size)throw Error('Audio is empty or exceeds 100 MB.');
+ if(r.blob.type&&!/^(audio\/|video\/|application\/octet-stream)/i.test(r.blob.type))throw Error('The audio server returned an unsupported response.');
+ return {blob:r.blob,title:r.title,artist:r.artist,source:u.href,provider:'YouTube'};
+ }catch(e){if(signal.aborted)throw e;if(['YOUTUBE_BOT_CHALLENGE','YOUTUBE_RATE_LIMITED','YOUTUBE_HTTP_403'].includes(e.code)){const blocked=Error('YouTube did not authorize automated audio retrieval. Attach an authorized audio file for this video, or open the original on YouTube.');blocked.code=e.code;blocked.videoId=videoId;blocked.source=u.href;throw blocked;}throw e;}
+}
 if(isQQMusic(u.href)){progress('Resolving QQ Music song',2);const response=await fetch('/api/qq-music',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:u.href}),signal,credentials:'same-origin'});if(!response.ok){let message='QQ Music import failed (HTTP '+response.status+').';try{message=(await response.json()).error||message;}catch{}throw Error(message);}const mid=response.headers.get('X-QQ-Mid'),title=decodeURIComponent(response.headers.get('X-QQ-Title')||'QQ Music'),artist=decodeURIComponent(response.headers.get('X-QQ-Artist')||'');progress('Downloading available QQ Music audio',4);return {blob:await blob(response),title,artist,provider:'QQ Music',expectedDuration:Number(response.headers.get('X-QQ-Duration'))||0,source:mid?'https://y.qq.com/n/ryqq/songDetail/'+mid:u.href};}
 if(/\.(mp3|wav|m4a|aac|ogg|flac|webm|mp4)$/i.test(u.pathname)){return {blob:await blob(await fetch(u.href,{signal,credentials:'omit'})),title:decodeURIComponent(u.pathname.split('/').pop()),source:u.href};}
 if(['suno.com','www.suno.com','suno.ai','www.suno.ai'].includes(u.hostname)){const id=u.pathname.match(/^\/song\/([0-9a-f-]{36})\/?$/i)?.[1];if(id)try{return {blob:await blob(await fetch('https://cdn1.suno.ai/'+id+'.mp3',{signal,credentials:'omit'})),title:'Suno '+id.slice(0,8),source:u.href};}catch(e){cancelled(signal);}}
@@ -10,7 +27,10 @@ async function decode(b){if(!b.size||b.size>MAX)throw Error('Select audio under 
 function harmony(a,signal,progress){return new Promise((resolve,reject)=>{const w=new Worker(new URL('./legacy/audio/analyzerWorker.ts',import.meta.url),{type:'module'});let ended=false;const finish=(err,val)=>{if(ended)return;ended=true;clearTimeout(timer);signal.removeEventListener('abort',abort);w.terminate();err?reject(err):resolve(val);};const abort=()=>finish(new DOMException('Cancelled','AbortError'));const timer=setTimeout(()=>finish(Error('Harmony analysis timed out')),240000);signal.addEventListener('abort',abort,{once:true});if(signal.aborted)return abort();w.onerror=e=>finish(Error(e.message||'Harmony worker failed'));w.onmessage=({data})=>{if(data.type==='progress')progress(data.message,Math.round(data.percent*.45));if(data.type==='result')finish(null,data.analysis);if(data.type==='error')finish(Error(data.error));};const l=a.getChannelData(0),r=a.numberOfChannels>1?a.getChannelData(1):null,mono=new Float32Array(l.length),side=r?new Float32Array(l.length):null;for(let i=0;i<l.length;i++){mono[i]=r?(l[i]+r[i])/2:l[i];if(side)side[i]=(l[i]-r[i])/2;}w.postMessage({channelData:mono,sideChannelData:side,sampleRate:a.sampleRate,duration:a.duration},side?[mono.buffer,side.buffer]:[mono.buffer]);});}
 // One bounded in-memory cache: changing the profile for the same saved
 // Blob does not repeat neural inference or chord extraction.
-let lastInference=null;
+let lastInference=null,modelPromise=null,modelIdle=null;
+function releaseModel(){clearTimeout(modelIdle);const old=modelPromise;modelPromise=null;if(old)old.then(async m=>{try{(await m.model)?.dispose();}catch{}}).catch(()=>{});}
+async function pitchModel(){clearTimeout(modelIdle);if(!modelPromise)modelPromise=import('@spotify/basic-pitch').then(({BasicPitch})=>{const m=new BasicPitch(new URL('/model/model.json',location.origin).href);return Promise.resolve(m.model).then(()=>m);});try{return await modelPromise;}catch(e){releaseModel();throw e;}}
+export function warmPitchModel(){void pitchModel().then(()=>{clearTimeout(modelIdle);modelIdle=setTimeout(releaseModel,60000);}).catch(()=>{});}
 function decodeInWorker(data,signal){
  return new Promise((resolve,reject)=>{
   const worker=new Worker(new URL('./noteDecode.worker.js',import.meta.url),{type:'module'});let settled=false;
@@ -24,7 +44,7 @@ function decodeInWorker(data,signal){
 function pack(rows){const cols=rows[0]?.length||88,out=new Float32Array(rows.length*cols);rows.forEach((r,i)=>out.set(r,i*cols));return out;}
 export async function analyze(input,signal,progress,profile='balanced'){
  const started=performance.now(),timings={},cached=lastInference?.blob===input.blob?lastInference:null;
- let duration,h=null,warning='',samples,frames,onsets;
+ let duration,h=null,warning='',samples,frames,onsets,verifiedTask=null;
  if(cached){
   ({duration,h,warning,samples,frames,onsets}=cached);timings.cached=true;progress('Reusing saved pitch and harmony analysis',80);
  }else{
@@ -36,16 +56,19 @@ export async function analyze(input,signal,progress,profile='balanced'){
   const harmonyStart=performance.now();
   const harmonicTask=harmony(audio,signal,(message,p)=>{hp=Math.min(1,p/45);update(message);}).then(result=>{timings.harmonyMs=Math.round(performance.now()-harmonyStart);hp=1;update('Harmony ready');return {h:result,warning:''};},e=>({h:null,warning:signal.aborted?'':'Harmony unavailable: '+e.message}));
   mark=performance.now();const offline=new OfflineAudioContext(1,Math.ceil(duration*22050),22050),source=offline.createBufferSource();source.buffer=audio;source.connect(offline.destination);source.start();const mono=await offline.startRendering();cancelled(signal);samples=mono.getChannelData(0).slice();timings.resampleMs=Math.round(performance.now()-mark);
-  mark=performance.now();const {BasicPitch}=await import('@spotify/basic-pitch'),model=new BasicPitch(new URL('/model/model.json',location.origin).href),fs=[],os=[];
+  mark=performance.now();const model=await pitchModel(),fs=[],os=[];
   try{await model.evaluateModel(samples,(f,o)=>{cancelled(signal);for(const row of f)fs.push(row);for(const row of o)os.push(row);},p=>{np=Math.max(0,Math.min(1,p));update('Transcribing individual notes');});cancelled(signal);frames=pack(fs);onsets=pack(os);}
-  finally{try{(await model.model)?.dispose();}catch{}}
-  timings.modelMs=Math.round(performance.now()-mark);({h,warning}=await harmonicTask);cancelled(signal);
+  catch(e){releaseModel();throw e;}finally{clearTimeout(modelIdle);modelIdle=setTimeout(releaseModel,60000);}
+  timings.modelMs=Math.round(performance.now()-mark);
+  // Begin note verification while the independent chord worker finishes.
+  const verifyStart=performance.now();verifiedTask=decodeInWorker({frames,onsets,cols:88,samples,rate:22050,duration,profile},signal).then(result=>{timings.noteDecodeMs=Math.round(performance.now()-verifyStart);return {result};},error=>({error}));
+  ({h,warning}=await harmonicTask);cancelled(signal);
   const cacheBytes=samples.byteLength+frames.byteLength+onsets.byteLength;
   lastInference=cacheBytes<=48*1024*1024?{blob:input.blob,duration,h,warning,samples,frames,onsets}:null;
  }
  if(input.provider==='QQ Music'&&input.expectedDuration&&duration<input.expectedDuration-5){warning=[warning,'QQ Music returned only part of this song. Analysis covers the available audio, not the complete track.'].filter(Boolean).join(' ');input={...input,partial:true};}
  cancelled(signal);progress('Checking pitched notes and filtering noise',86);const postStart=performance.now();
- const verified=await decodeInWorker({frames,onsets,cols:88,samples,rate:22050,duration,profile},signal);
- timings.noteDecodeMs=Math.round(performance.now()-postStart);timings.totalMs=Math.round(performance.now()-started);cancelled(signal);progress('Pitch verification complete',97);
+ const outcome=verifiedTask?await verifiedTask:{result:await decodeInWorker({frames,onsets,cols:88,samples,rate:22050,duration,profile},signal)};if(outcome.error)throw outcome.error;const verified=outcome.result;
+ timings.noteDecodeMs??=Math.round(performance.now()-postStart);timings.totalMs=Math.round(performance.now()-started);cancelled(signal);progress('Pitch verification complete',97);
  return {...input,id:crypto.randomUUID(),created:Date.now(),duration,notes:verified.notes,harmony:h?{estimatedBpm:h.estimatedBpm,key:h.key,timeSignature:h.timeSignature,chordSegments:h.chordSegments,sections:h.sections,beats:h.beats}:null,warning,diagnostics:{...verified.diagnostics,timings},version:ANALYSIS_VERSION,profile,favorite:false};
 }

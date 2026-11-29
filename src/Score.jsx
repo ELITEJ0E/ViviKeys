@@ -10,9 +10,9 @@ function getPositions(cursor){
  cursor.reset();return out;
 }
 function findPosition(stamps,target){let lo=0,hi=stamps.length;while(lo<hi){const mid=(lo+hi)>>1;if(stamps[mid]<=target+1e-7)lo=mid+1;else hi=mid;}return Math.max(0,lo-1);}
-export default function Score({song,time,playing,fullscreenActions}){
- const ref=useRef(null),viewport=useRef(null),engine=useRef(null),positions=useRef([]),index=useRef(0),lastWidth=useRef(0),latest=useRef({time,playing});
- latest.current={time,playing};
+function Score({song,time,playing,active=true,fullscreenActions}){
+ const ref=useRef(null),viewport=useRef(null),engine=useRef(null),positions=useRef([]),index=useRef(0),lastWidth=useRef(0),latest=useRef({time,playing,active});
+ latest.current={time,playing,active};
  const [error,setError]=useState(''),[ready,setReady]=useState(false),[revision,setRevision]=useState(0),[zoom,setZoom]=useState(fitZoom),[follow,setFollow]=useState(true);
  const bpm=Number.isFinite(song?.harmony?.estimatedBpm)&&song.harmony.estimatedBpm>0?song.harmony.estimatedBpm:120;
  function locate(force=false){
@@ -49,14 +49,16 @@ export default function Score({song,time,playing,fullscreenActions}){
   function render(){try{
    if(!ref.current?.clientWidth)return;
    s.Zoom=zoom;s.render();s.cursor.wantedZIndex=3;s.cursor.show();positions.current=getPositions(s.cursor);index.current=0;
-   sync(latest.current.time,latest.current.playing&&follow,true);setRevision(v=>v+1);
+   if(latest.current.active)sync(latest.current.time,latest.current.playing&&follow,true);setRevision(v=>v+1);
   }catch(e){setError('Could not render score: '+e.message);}}
   render();lastWidth.current=ref.current.clientWidth;
   let timer;const ro=new ResizeObserver(()=>{const width=ref.current?.clientWidth||0;if(width&&Math.abs(width-lastWidth.current)>2){lastWidth.current=width;clearTimeout(timer);timer=setTimeout(render,120);}});ro.observe(ref.current);
   return()=>{ro.disconnect();clearTimeout(timer);};
  },[ready,zoom,song]);
- useEffect(()=>{if(!ready)return;try{sync(time,playing&&follow);}catch(e){setError('Score tracking failed: '+e.message);}},[time,playing,follow,ready,revision]);
+ useEffect(()=>{if(!ready||!active)return;try{sync(time,playing&&follow);}catch(e){setError('Score tracking failed: '+e.message);}},[time,playing,follow,ready,revision,active]);
  const changeZoom=v=>setZoom(Math.max(.45,Math.min(1.25,Math.round(v*100)/100)));
  return <div className="score"><div className="scorebar"><div className="score-info"><strong>Sheet music</strong><span>Estimated notation · sixteenth-note grid</span></div><div className="score-actions"><Button aria-label="Zoom out" disabled={!ready||zoom<=.45} onClick={()=>changeZoom(zoom-.1)}><Minus size={15}/></Button><Button aria-label="Fit score" disabled={!ready} onClick={()=>setZoom(fitZoom())}>{Math.round(zoom*100)}%</Button><Button aria-label="Zoom in" disabled={!ready||zoom>=1.25} onClick={()=>changeZoom(zoom+.1)}><Plus size={15}/></Button><Button aria-label="Follow playback" aria-pressed={follow} className={follow?'score-follow active':''} onClick={()=>{setFollow(v=>!v);if(!follow)locate(true);}}><LocateFixed size={15}/><span>Follow</span></Button><Button aria-label="Jump to playing note" disabled={!ready} onClick={()=>locate(true)}>Now</Button><Button aria-label="Print score" disabled={!ready} onClick={()=>window.print()}><Printer size={15}/><span>Print</span></Button>{fullscreenActions}</div></div>
- <div className="score-viewport" ref={viewport} tabIndex={0} aria-label="Scrollable sheet music">{!song?.notes.length&&<p className="score-empty">Import a recording to generate sheet music.</p>}{error&&<p className="score-empty" role="alert">{error}. Export MusicXML instead.</p>}<div ref={ref} className="score-host"/></div></div>;
+ <div className="score-viewport" ref={viewport} tabIndex={0} aria-label="Scrollable sheet music">{!song?.notes.length&&<p className="score-empty">Import a recording to generate sheet music.</p>}{song?.notes.length>0&&!ready&&!error&&<p className="score-empty" role="status">Preparing sheet music…</p>}{error&&<p className="score-empty" role="alert">{error}. Export MusicXML instead.</p>}<div ref={ref} className="score-host"/></div></div>;
 }
+
+export default React.memo(Score);

@@ -226,3 +226,21 @@ main.immersive.roll-mode.has-song,main.immersive.score-mode.has-song{height:100d
 /* Pinch acts only inside the piano roll; normal single-finger page/rail scrolling stays native. */
 .roll-zoom-controls{display:flex;align-items:center;gap:2px;flex:none}.roll-zoom-controls .vk-button{min-height:30px;min-width:27px;padding:3px 5px;font-variant-numeric:tabular-nums}.roll-zoom-controls .vk-button[aria-label="Reset piano roll zoom"]{min-width:44px;font-size:10px}.roll-scroll,.roll-scroll canvas{touch-action:pan-x pan-y}.roll-scroll{overflow-anchor:none}
 @media(max-width:750px){.roll-mode .workbar.sub{flex-wrap:nowrap;gap:4px}.roll-mode .workbar.sub .roll-detail{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.roll-zoom-controls .vk-button{min-height:27px;min-width:25px;padding:3px 4px}}
+
+/* Retain rendered notation DOM between tabs. Only the active view contributes
+   to layout and receives focus or playback updates. */
+.workspace{position:relative}
+.studio-panel{min-width:0;min-height:0;flex:1 1 0}
+.studio-panel.active{display:flex;flex-direction:column;position:relative}
+.studio-panel.cached{position:absolute;inset:0;visibility:hidden;pointer-events:none;display:flex;flex-direction:column;overflow:hidden}
+.notation-panel>.score{display:flex;flex-direction:column;flex:1 1 0;min-height:0;overflow:hidden;margin:0;padding:0;border-radius:inherit}
+.notation-panel .score-viewport{flex:1 1 0;height:0;min-height:0;max-height:none}
+.roll-panel .workbar{flex:none}.roll-panel .roll-canvas{flex-shrink:0}
+main.score-mode.has-song:not(.immersive),main.roll-mode.has-song:not(.immersive){max-width:1480px}
+@media(min-width:751px){main.score-mode.has-song:not(.immersive){padding-left:clamp(16px,4vw,48px);padding-right:clamp(16px,4vw,48px)}}
+@media(max-width:750px){.notation-panel .score-viewport{padding:5px 4px}.roll-mode.has-song .roll-panel.active{flex:1 1 0}.roll-mode.has-song.import-expanded .roll-panel.active{flex:auto}}
+.youtube-fallback{padding:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;flex:none}.youtube-fallback small{display:block;margin-top:3px}.youtube-fallback a{color:var(--vk-accent)}
+html[data-theme=light] .seg{background:#e8edf4;border:1px solid #dbe1ea}html[data-theme=light] .seg .vk-button{color:#526075}html[data-theme=light] .seg .vk-button.selected{background:#fff!important;color:#1d5fb8!important;box-shadow:0 1px 3px #223a5517,0 0 0 1px #cbd5e1!important}
+html[data-theme=light] .bottom .vk-button.selected{background:#e4efff!important;color:#1d5fb8!important}
+@media(prefers-color-scheme:light){html[data-theme=system] .seg{background:#e8edf4;border:1px solid #dbe1ea}html[data-theme=system] .seg .vk-button.selected{background:#fff!important;color:#1d5fb8!important;box-shadow:0 1px 3px #223a5517,0 0 0 1px #cbd5e1!important}html[data-theme=system] .bottom .vk-button.selected{background:#e4efff!important;color:#1d5fb8!important}}
+@media print{.studio-panel.cached{display:none!important}.studio-panel.active,.studio-panel.active>.score{display:block!important;position:static!important;overflow:visible!important;height:auto!important}.studio-panel.active .score-viewport{height:auto!important;overflow:visible!important}}

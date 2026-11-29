@@ -47,11 +47,11 @@ export function verifyPitchEvents(notes,samples,rate,profile='balanced',measure=
   // A held pitch may be repeatedly marked by drum/accompaniment pulses.
   // Chain continuations only while there is no independent pitch attack.
   if(contiguous&&!hasAttack){last.end=Math.max(last.end,n.end);last.velocity=Math.max(last.velocity,n.velocity);diagnostics.merged++;continue;}
-  if(last&&last.end>n.start)last.end=n.start;
   // Only reject weak, spectrally ambiguous candidates that can be explained
   // by a concurrent lower harmonic. Never reject a pitch merely for being
   // frequent, being D4, or occurring as part of a chord.
   if(n.midi>=48&&n.velocity<=p.harmonicVelocity&&!hasAttack&&e.prominence<p.harmonicProminence&&lowerHarmonic(n)){diagnostics.rejected++;continue;}
+  if(last&&last.end>n.start)last.end=n.start;
   n.retrigger=!!(last&&hasAttack);n.attackRise=Number.isFinite(e.rise)?Math.min(100,e.rise):100;
   if(hasAttack)diagnostics.confirmed++;
   groups.set(n.midi,n);out.push(n);

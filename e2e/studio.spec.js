@@ -163,3 +163,16 @@ test('loaded mobile studio scrolls with the document without resizing the roll',
  expect(await page.locator('main').evaluate(el=>el.offsetHeight)).toBe(before.main);expect((await page.locator('canvas').boundingBox()).height).toBeCloseTo(before.roll,0);
  await page.evaluate(()=>window.scrollTo(0,0));await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBe(0);expect((await page.locator('.header-shell').boundingBox()).y).toBeCloseTo(0,0);
 });
+
+test('polyphonic recording benchmark measures real model precision, recall and timing',async({page})=>{
+ await page.goto('/');
+ const expected=[{midi:48,start:.15,end:.9},{midi:60,start:.15,end:.48},{midi:64,start:.15,end:.90},{midi:60,start:.62,end:1.05},{midi:67,start:1.16,end:1.62},{midi:55,start:1.16,end:1.82}];
+ const rate=22050,len=rate*3,b=Buffer.alloc(44+len*2);b.write('RIFF');b.writeUInt32LE(b.length-8,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(rate,24);b.writeUInt32LE(rate*2,28);b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(len*2,40);
+ for(let i=0;i<len;i++){const t=i/rate;let v=0;for(const n of expected){const age=t-n.start;if(age<0||t>=n.end)continue;const hz=440*2**((n.midi-69)/12),env=Math.min(1,age/.008,(n.end-t)/.018)*Math.exp(-age*1.5);v+=.16*env*(Math.sin(2*Math.PI*hz*age)+.16*Math.sin(4*Math.PI*hz*age)+.05*Math.sin(6*Math.PI*hz*age));}b.writeInt16LE(Math.round(Math.max(-1,Math.min(1,v))*32767),44+2*i);}
+ await page.getByLabel('Upload audio').setInputFiles({name:'Polyphonic accuracy benchmark.wav',mimeType:'audio/wav',buffer:b});await expect(page.getByRole('heading',{name:'Polyphonic accuracy benchmark'})).toBeVisible({timeout:150000});
+ const notes=await page.evaluate(async()=>{const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('vivikeys',1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});return new Promise((resolve,reject)=>{const r=db.transaction('songs').objectStore('songs').getAll();r.onsuccess=()=>{db.close();resolve(r.result.find(x=>x.title==='Polyphonic accuracy benchmark')?.notes||[]);};r.onerror=reject;});});
+ const used=new Set(),errors=[];for(const n of expected){const i=notes.map((x,i)=>({i,error:x.midi===n.midi&&!used.has(i)?Math.abs(x.start-n.start):Infinity})).sort((a,b)=>a.error-b.error)[0];if(i&&i.error<=.15){used.add(i.i);errors.push(i.error);}}
+ const metrics={expected:expected.length,detected:notes.length,matched:used.size,precision:used.size/Math.max(1,notes.length),recall:used.size/expected.length,meanOnsetErrorMs:errors.length?Math.round(errors.reduce((a,b)=>a+b,0)*1000/errors.length):null};
+ console.log('Polyphonic accuracy benchmark: '+JSON.stringify(metrics));
+ expect(used.size).toBeGreaterThanOrEqual(3);expect(notes.length).toBeGreaterThan(0);
+});

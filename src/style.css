@@ -207,3 +207,8 @@ main.immersive.roll-mode.has-song,main.immersive.score-mode.has-song{height:100d
 @media(max-width:750px){main.notes-mode{padding:10px 12px calc(66px + env(safe-area-inset-bottom));gap:9px}}
 
 @media(max-width:750px){main.roll-mode:not(.has-song):not(.immersive),main.score-mode:not(.has-song):not(.immersive){min-height:calc(100dvh - 58px - env(safe-area-inset-bottom))}.score-mode:not(.immersive) .score-viewport,.notes-mode:not(.immersive) .tablewrap{overscroll-behavior-y:auto}}
+
+/* Reserve the fixed bottom navigation's physical footprint in document flow.
+   A viewport-sized studio plus the normal header can scroll by the header's
+   height, leaving the transport clear of the bottom navigation at the end. */
+@media(max-width:750px){#root:has(>main.roll-mode:not(.immersive):not(.import-expanded),>main.score-mode:not(.immersive):not(.import-expanded)){padding-bottom:calc(58px + env(safe-area-inset-bottom))}}

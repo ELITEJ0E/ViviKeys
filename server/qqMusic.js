@@ -37,9 +37,19 @@ async function rpc(req,fetcher,signal){
  if(!r.ok){await r.body?.cancel();throw new QQError('QQ Music playback service is unavailable (HTTP '+r.status+').');}
  try{return JSON.parse(await boundedText(r));}catch(e){throw new QQError('QQ Music returned an invalid playback response.');}
 }
-export function safeStream(purl){
- if(typeof purl!=='string'||!purl||purl.startsWith('//'))return null;
- try{const u=new URL(purl,'https://dl.stream.qqmusic.qq.com/');if(u.protocol!=='https:'||u.hostname!=='dl.stream.qqmusic.qq.com'||u.username||u.password||u.port||!/\.(mp3|m4a)$/i.test(u.pathname))return null;return u.href;}catch{return null;}
+// Accept only known QQ-operated HTTPS audio CDNs. Use provider-supplied
+// roots for relative signed paths; never synthesize a playback token.
+const CDN_HOSTS=new Set(['dl.stream.qqmusic.qq.com','isure.stream.qqmusic.qq.com','ws.stream.qqmusic.qq.com','streamoc.music.tc.qq.com','amobile.music.tc.qq.com','aqqmusic.tc.qq.com']);
+function safeCdn(u){return u.protocol==='https:'&&CDN_HOSTS.has(u.hostname)&&!u.username&&!u.password&&!u.port;}
+export function safeStream(purl,base='https://dl.stream.qqmusic.qq.com/'){
+ if(typeof purl!=='string'||!purl.trim()||purl.startsWith('//'))return null;
+ try{const root=new URL(base),u=new URL(purl,root);if(!safeCdn(root)||!safeCdn(u)||!/\.(mp3|m4a)$/i.test(u.pathname))return null;return u.href;}catch{return null;}
+}
+export function providerStreams(data,mid){
+ const entries=Array.isArray(data?.midurlinfo)?data.midurlinfo:[];
+ const roots=(Array.isArray(data?.sip)?data.sip:[]).slice(0,8).filter(x=>{try{return typeof x==='string'&&safeCdn(new URL(x));}catch{return false;}});
+ const bases=roots.length?roots:['https://dl.stream.qqmusic.qq.com/'];
+ return [...new Set(entries.filter(x=>x&&x.songmid===mid&&(x.result==null||Number(x.result)===0)&&typeof x.purl==='string'&&x.purl.trim()).flatMap(x=>bases.map(root=>safeStream(x.purl,root))).filter(Boolean))].slice(0,12);
 }
 export async function getQQAudio(text,fetcher=fetch,signal){
  const id=await resolveQQLink(text,fetcher,signal);
@@ -50,17 +60,27 @@ export async function getQQAudio(text,fetcher=fetch,signal){
  // Ask QQ's playback service as a guest. Only use a stream QQ actually returns.
  const formats=['C400'+media+'.m4a','M500'+media+'.mp3'];
  const play=await rpc({play:{module:'vkey.GetVkeyServer',method:'CgiGetVkey',param:{guid:String(randomInt(1000000000,9999999999)),songmid:formats.map(()=>mid),songtype:formats.map(()=>0),uin:'0',loginflag:1,platform:'20',filename:formats}}},fetcher,signal);
- const entries=play.play?.data?.midurlinfo;
- const urls=Array.isArray(entries)&&play.play?.code===0?entries.filter(x=>x.songmid===mid).map(x=>safeStream(x.purl)).filter(Boolean):[];
- if(!urls.length)throw new QQError('QQ Music did not provide a playable guest audio stream for this track. It may require a subscription, login or a supported region. Upload an authorized audio file instead.',403);
+ const payload=play.play?.data;
+ if(!play.play||!Array.isArray(payload?.midurlinfo))throw new QQError('QQ Music playback service did not return a valid stream response. Try again later, or upload an authorized audio file.',502);
+ const entries=payload.midurlinfo.filter(x=>x?.songmid===mid);
+ const urls=Number(play.play.code)===0?providerStreams(payload,mid):[];
+ if(!urls.length){
+  const returned=entries.some(x=>typeof x.purl==='string'&&x.purl.trim()&&(x.result==null||Number(x.result)===0));
+  if(returned&&Number(play.play.code)===0)throw new QQError('QQ Music returned an unsupported audio address or format. Upload an authorized audio file instead.',502);
+  throw new QQError('QQ Music did not authorize a guest audio stream for this track. It may require login, a subscription or a supported region. Upload an authorized audio file instead.',403);
+ }
+ let transient=false,oversized=false;
  for(const url of urls){
-  const r=await fetcher(url,{redirect:'manual',signal,headers:{Accept:'audio/*,application/octet-stream',Referer:'https://y.qq.com/'}});
+  let r;try{r=await fetcher(url,{redirect:'manual',signal,headers:{Accept:'audio/*,application/octet-stream',Referer:'https://y.qq.com/'}});}catch(e){if(signal?.aborted)throw e;transient=true;continue;}
+  if(r.status>=500||r.status===429)transient=true;
   const type=r.headers.get('content-type')||'',size=Number(r.headers.get('content-length'));
   if(!r.ok||!r.body||!/^audio\/|^application\/octet-stream/i.test(type)){await r.body?.cancel();continue;}
-  if(size>MAX){await r.body.cancel();throw new QQError('Audio exceeds 100 MB.',413);}
+  if(size>MAX){await r.body.cancel();oversized=true;continue;}
   return {response:r,mid,title:track.title||track.name||'QQ Music',artist:(track.singer||[]).map(s=>s.name).filter(Boolean).join(', '),seconds,type: url.includes('.m4a?')||url.endsWith('.m4a')?'audio/mp4':'audio/mpeg'};
  }
- throw new QQError('QQ Music audio could not be retrieved. The stream may be restricted or unavailable.',403);
+ if(oversized)throw new QQError('Audio exceeds 100 MB.',413);
+ if(transient)throw new QQError('QQ Music returned a stream, but its audio server is temporarily unavailable. Try again later.',502);
+ throw new QQError('QQ Music returned a stream, but the audio server refused or could not find it. Upload an authorized audio file instead.',403);
 }
 export async function handleQQ(req,res){
  const error=(status,message)=>{if(!res.headersSent){res.statusCode=status;res.setHeader('Content-Type','application/json; charset=utf-8');res.setHeader('Cache-Control','no-store');res.end(JSON.stringify({error:message}));}else res.destroy();};

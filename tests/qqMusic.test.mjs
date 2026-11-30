@@ -6,3 +6,16 @@ test('stream origin restriction',()=>{assert.ok(safeStream('C400'+mid+'.m4a?vkey
 function mock(allowed){return async(url,opts)=>{if(url.includes('musicu.fcg')){const q=JSON.parse(opts.body);if(q.info)return Response.json({info:{data:{track_info:{mid,title:'稳稳的幸福 (DJ版)',singer:[{name:'K.D'}],interval:180,file:{media_mid:mid}}}}});assert.equal(q.play.param.uin,'0');return Response.json({play:{code:0,data:{midurlinfo:[{songmid:mid,purl:allowed?'C400'+mid+'.m4a?vkey=test':''}]}}});}assert.equal(new URL(url).hostname,'dl.stream.qqmusic.qq.com');return new Response(new Uint8Array([1,2,3]),{headers:{'content-type':'audio/mp4'}});};}
 test('guest audio and metadata from mocked provider',async()=>{const a=await getQQAudio(canonical,mock(true));assert.equal(a.title,'稳稳的幸福 (DJ版)');assert.equal(a.artist,'K.D');assert.equal(a.seconds,180);assert.equal((await a.response.arrayBuffer()).byteLength,3);});
 test('restricted track gives clear error instead of bypass',async()=>assert.rejects(getQQAudio(canonical,mock(false)),e=>e.status===403));
+
+test('provider-supplied HTTPS CDN roots are used without constructing unsigned streams',async()=>{
+ const fetcher=async(u,o)=>{if(u.includes('musicu.fcg')){const q=JSON.parse(o.body);if(q.info)return Response.json({info:{data:{track_info:{mid,title:'Practice',interval:180,file:{media_mid:mid}}}}});return Response.json({play:{code:0,data:{sip:['https://evil.test/','https://isure.stream.qqmusic.qq.com/'],midurlinfo:[{songmid:mid,purl:'C400'+mid+'.m4a?vkey=test',result:0}]}}});}assert.equal(new URL(u).hostname,'isure.stream.qqmusic.qq.com');return new Response(new Uint8Array([1,2,3]),{headers:{'content-type':'audio/mp4'}});};
+ const a=await getQQAudio(canonical,fetcher);assert.equal(a.mid,mid);assert.equal((await a.response.arrayBuffer()).byteLength,3);
+});
+test('provider denial does not try alternate hosts or invent signed URLs',async()=>{
+ let downloads=0;const fetcher=async(u,o)=>{if(!u.includes('musicu.fcg')){downloads++;throw Error('unexpected');}const q=JSON.parse(o.body);if(q.info)return Response.json({info:{data:{track_info:{mid,interval:180,file:{media_mid:mid}}}}});return Response.json({play:{code:0,data:{sip:['https://isure.stream.qqmusic.qq.com/'],midurlinfo:[{songmid:mid,purl:'',result:1}]}}});};
+ await assert.rejects(getQQAudio(canonical,fetcher),e=>e.status===403);assert.equal(downloads,0);
+});
+test('provider-approved alternative CDN can recover a temporary stream failure',async()=>{
+ let tries=0;const fetcher=async(u,o)=>{if(u.includes('musicu.fcg')){const q=JSON.parse(o.body);if(q.info)return Response.json({info:{data:{track_info:{mid,interval:180,file:{media_mid:mid}}}}});return Response.json({play:{code:0,data:{sip:['https://dl.stream.qqmusic.qq.com/','https://isure.stream.qqmusic.qq.com/'],midurlinfo:[{songmid:mid,purl:'C400'+mid+'.m4a?vkey=test'}]}}});}tries++;if(new URL(u).hostname==='dl.stream.qqmusic.qq.com')return new Response(null,{status:503});return new Response(new Uint8Array([1,2,3]),{headers:{'content-type':'audio/mp4'}});};
+ await getQQAudio(canonical,fetcher);assert.equal(tries,2);
+});

@@ -242,7 +242,7 @@ function sharedHarmonic(samples,rate,low,high,clean){
  // Do not delete a strong or independently articulated upper note. The
  // audio alone cannot disambiguate every perfectly synchronized octave.
  const confidence=high.onsetConfidence??0;
- return typical<(clean?.60:.42)&&spread<(clean?.26:.19)&&confidence<(clean?.76:.60)
+ return typical<(clean?.60:.42)&&spread<(clean?.26:.19)&&high.onsetConfidence!=null&&confidence<(clean?.76:.60)
   &&high.velocity<low.velocity*(clean?.85:.70);
 }
 
@@ -269,7 +269,7 @@ export function auditPitchCandidates(verified,samples,rate,profile='balanced',me
     // Notes in this list are only the surviving lower-pitch events.
     for(let i=candidates.length-1;i>=0;i--){
      const low=candidates[i];if(low.end<n.start+.065)break;
-     if(low.start>n.start+.035||Math.abs(low.start-n.start)>.065)continue;
+     if(low.start>n.start+.035||Math.abs(low.start-n.start)>.028)continue;
      if(sharedHarmonic(samples,rate,low,n,clean)){harmonic=true;break;}
     }
     if(harmonic)break;
@@ -280,6 +280,68 @@ export function auditPitchCandidates(verified,samples,rate,profile='balanced',me
   // Bound the active history per key; canonical notes do not overlap.
   while(list.length&&list[0].end<n.start-.20)list.shift();
   list.push(n);out.push(n);
+ }
+ return {notes:out,diagnostics};
+}
+
+
+// Detect a quiet delayed COPY, not just a recurring pitch. Compare the
+// original attack waveform with the later candidate at a small range of
+// alignment offsets. A dynamic attack envelope plus consistent attenuation
+// across multiple windows is required; a steady sinusoid is insufficient.
+export function echoCopyEvidence(samples,rate,original,candidate,clean=false){
+ const duration=Math.min(.16,original.end-original.start,candidate.end-candidate.start);
+ if(duration<.065)return false;
+ const stride=Math.max(1,Math.round(rate/5500)),pre=Math.round(rate*.018),count=Math.round((duration+.018)*rate),a=Math.round(original.start*rate)-pre,b=Math.round(candidate.start*rate)-pre;
+ if(a<0||b<0||b+count>=samples.length||a+count>=samples.length)return false;
+ // Use a simple high-pass difference to emphasize the attack rather than
+ // the periodic fundamental. Correlation is phase-sensitive and signed.
+ function compare(offset,detail=false){
+  let aa=0,bb=0,ab=0;const parts=detail?Array.from({length:4},()=>[0,0,0]):null;
+  for(let i=stride;i<count;i+=stride){
+   const j=a+i,k=b+i+offset;if(k-stride<0||k>=samples.length)continue;
+   const x=samples[j]-samples[j-stride],y=samples[k]-samples[k-stride];
+   aa+=x*x;bb+=y*y;ab+=x*y;
+   if(parts){const p=parts[Math.min(3,Math.floor(i/count*4))];p[0]+=x*x;p[1]+=y*y;p[2]+=x*y;}
+  }
+  return {correlation:ab/Math.sqrt(Math.max(1e-16,aa*bb)),gain:Math.sqrt(bb/Math.max(1e-16,aa)),parts};
+ }
+ const max=Math.round(rate*.022),step=Math.max(1,Math.round(rate*.0005));let best=-1,offset=0;
+ for(let d=-max;d<=max;d+=step){const q=compare(d);if(q.correlation>best){best=q.correlation;offset=d;}}
+ const coarse=offset;for(let d=coarse-step;d<=coarse+step;d++){const q=compare(d);if(q.correlation>best){best=q.correlation;offset=d;}}
+ const r=compare(offset,true);
+ if(r.correlation<(clean?.92:.95)||r.gain>(clean?.62:.48)||r.gain<.025)return false;
+ const powers=r.parts.map(p=>p[0]),peak=Math.max(...powers);
+ if(peak<1e-7||Math.min(...powers)>peak*.55)return false;
+ const active=r.parts.filter(p=>p[0]>=peak*.09);
+ if(active.length<2)return false;
+ return active.every(([aa,bb,ab])=>ab/Math.sqrt(Math.max(1e-16,aa*bb))>=.84&&Math.abs(Math.sqrt(bb/Math.max(1e-16,aa))-r.gain)<=Math.max(.035,r.gain*.35));
+}
+
+export function suppressEchoNotes(verified,samples,rate,profile='balanced',measure=measureAttack){
+ if(profile==='detailed'||!samples.length)return verified;
+ const clean=profile==='clean',diagnostics={...verified.diagnostics,echoCopies:0,echoTails:0},history=new Map(),out=[];
+ for(const n of [...verified.notes].sort((a,b)=>a.start-b.start||a.midi-b.midi)){
+  const list=history.get(n.midi)||[],e=measure(samples,rate,n);
+  while(list.length&&n.start-list[0].start>1.7)list.shift();
+  let rejected=false;
+  // Only earlier accepted notes can explain a delayed reflection. Do not
+  // cascade rejection from already-rejected echoes or other pitches.
+  for(let i=list.length-1,checked=0;i>=0&&checked<3;i--){
+   const prev=list[i],lag=n.start-prev.start,gap=n.start-prev.end;
+   if(lag<.085||gap<-.025||gap>1.05)continue;
+   checked++;
+   const old=measure(samples,rate,prev),ratio=e.after/Math.max(.000035,old.after);
+   if(ratio<(clean?.78:.65)&&echoCopyEvidence(samples,rate,prev,n,clean)){diagnostics.echoCopies++;rejected=true;break;}
+   // Diffuse reverberation may no longer correlate sample-for-sample. Only
+   // suppress a weak later event in an existing decaying field if it has
+   // no sharp independent attack, no clean release, and weak model evidence.
+   const weak=(n.onsetConfidence??0)<(clean?.80:.68)&&(n.frameSupport??1)<(clean?.66:.54);
+   if(gap>=-.015&&gap<.65&&weak&&ratio<(clean?.38:.25)&&e.before>e.after*.60&&e.rise<(clean?1.65:1.45)&&n.velocity<prev.velocity*(clean?.78:.65)){
+    diagnostics.echoTails++;rejected=true;break;
+   }
+  }
+  if(!rejected){list.push(n);history.set(n.midi,list);out.push(n);}
  }
  return {notes:out,diagnostics};
 }

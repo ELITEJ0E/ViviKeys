@@ -1,7 +1,7 @@
 import {outputToNotesPoly,noteFramesToTime} from '@spotify/basic-pitch';
 import {normalizeNotes} from './music.js';
 import {PROFILES,refineNotes,consolidateFrameEvents} from './transcription.js';
-import {measureAttack,verifyPitchEvents,recoverPitchEvents,suppressPitchFragments,mergeSustainedReattacks,auditPitchCandidates} from './pitchEvidence.js';
+import {measureAttack,verifyPitchEvents,recoverPitchEvents,suppressPitchFragments,mergeSustainedReattacks,auditPitchCandidates,suppressEchoNotes} from './pitchEvidence.js';
 const rows=(packed,cols)=>Array.from({length:packed.length/cols},(_,i)=>Array.from(packed.subarray(i*cols,(i+1)*cols)));
 export function decodeNotes({frames,onsets,cols=88,samples,rate=22050,duration,profile}){
  const settings=PROFILES[profile]||PROFILES.balanced,modelFrames=rows(frames,cols),modelOnsets=rows(onsets,cols);
@@ -23,5 +23,6 @@ export function decodeNotes({frames,onsets,cols=88,samples,rate=22050,duration,p
  const recovery=timed(decode(profile==='clean'?.38:.26,profile==='clean'?.25:.22,profile==='clean'?4:3,true,false),'detailed');
  const cache=new Map(),measure=(wave,hz,n)=>{const key=n.midi+':'+n.start+':'+n.end;let e=cache.get(key);if(!e){e=measureAttack(wave,hz,n);cache.set(key,e);}return e;};
  const recovered=recoverPitchEvents(verifyPitchEvents(notes,samples,rate,profile,measure),recovery,samples,rate,profile,measure);
- return mergeSustainedReattacks(suppressPitchFragments(auditPitchCandidates(recovered,samples,rate,profile,measure),samples,rate,profile,measure),samples,rate,profile);
+ const audited=mergeSustainedReattacks(suppressPitchFragments(auditPitchCandidates(recovered,samples,rate,profile,measure),samples,rate,profile,measure),samples,rate,profile);
+ return suppressEchoNotes(audited,samples,rate,profile,measure);
 }

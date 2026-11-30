@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {pitchEnergy,measureAttack,verifyPitchEvents,recoverPitchEvents,suppressPitchFragments,mergeSustainedReattacks,reattackEvidence,auditPitchCandidates,pitchSupport} from '../src/pitchEvidence.js';
+import test from 'node:test';import assert from 'node:assert/strict';import {pitchEnergy,measureAttack,verifyPitchEvents,recoverPitchEvents,suppressPitchFragments,mergeSustainedReattacks,reattackEvidence,auditPitchCandidates,pitchSupport,suppressEchoNotes,echoCopyEvidence} from '../src/pitchEvidence.js';
 const rate=22050,hz=m=>440*2**((m-69)/12),n=(midi,start,end,velocity=.7)=>({midi,start,end,velocity,hand:midi<60?'left':'right'});
 function audio(tones,duration=2){return Float32Array.from({length:Math.round(rate*duration)},(_,i)=>{const t=i/rate;let v=0;for(const [m,start,end,a]of tones){if(t>=start&&t<end)v+=a*Math.min(1,(t-start)/.008,(end-t)/.008)*Math.sin(2*Math.PI*hz(m)*(t-start));}return v;});}
 test('sustained D4 with changing bass is not repeatedly struck',()=>{const notes=[n(62,.1,.3),n(62,.3,.5),n(62,.5,.7),n(62,.7,.9),n(62,.9,1.1),n(53,.3,.5),n(53,.7,.9)];const wave=audio([[62,.1,1.1,.15],[53,.3,.5,.25],[53,.7,.9,.25]]);const result=verifyPitchEvents(notes,wave,rate,'clean');assert.equal(result.notes.filter(n=>n.midi===62).length,1);assert.equal(result.notes.find(n=>n.midi===62).end,1.1);assert.equal(result.diagnostics.merged,4);assert.equal(result.notes.filter(n=>n.midi===53).length,2);});
@@ -112,4 +112,27 @@ test('final audio audit retains genuine chromatic movement and low notes rather 
  const expected=[n(36,.1,.5,.6,'left'),n(60,.15,.28,.2),n(61,.30,.43,.3),n(62,.45,.59,.35),n(63,.61,.8,.3)];
  const wave=audio(expected.map(x=>[x.midi,x.start,x.end,x.velocity*.15]),1);
  const r=auditPitchCandidates({notes:expected,diagnostics:{}},wave,rate,'balanced');assert.deepEqual(r.notes.map(x=>x.midi),expected.map(x=>x.midi));
+});
+
+
+test('delayed copies after an intervening pitch are suppressed, not counted as new keys',()=>{
+ const first={...n(60,.12,.29,.86),onsetConfidence:.96,frameSupport:.95},other={...n(64,.34,.46,.7),onsetConfidence:.95,frameSupport:.9},echo={...n(60,.52,.69,.34),onsetConfidence:.95,frameSupport:.8,retrigger:true},again={...n(60,.92,1.09,.16),onsetConfidence:.84,frameSupport:.6};
+ const wave=new Float32Array(rate*1.5),sample=Float32Array.from({length:Math.round(rate*.17)},(_,i)=>{const t=i/rate,f=hz(60);return .2*Math.min(1,t/.006)*Math.exp(-t*16)*(Math.sin(2*Math.PI*f*t)+.45*Math.exp(-t*15)*Math.sin(4*Math.PI*f*t)+.19*Math.exp(-t*32)*Math.sin(6*Math.PI*f*t));});
+ for(const [start,gain]of [[.12,1],[.52,.34],[.92,.13]]){let offset=Math.round(start*rate);for(let i=0;i<sample.length;i++)wave[offset+i]+=sample[i]*gain;}
+ const additional=audio([[64,.34,.46,.1]],1.5);for(let i=0;i<wave.length;i++)wave[i]+=additional[i];
+ assert.ok(echoCopyEvidence(wave,rate,first,echo));
+ const result=suppressEchoNotes({notes:[first,other,echo,again],diagnostics:{}},wave,rate,'balanced');
+ assert.deepEqual(result.notes.map(x=>[x.midi,x.start]),[[60,.12],[64,.34]]);assert.equal(result.diagnostics.echoCopies,2);
+});
+test('fresh quieter strike with different attack and a loud repeated key are preserved',()=>{
+ const first={...n(60,.1,.27,.8),onsetConfidence:.96,frameSupport:.9},second={...n(60,.55,.72,.35),onsetConfidence:.93,frameSupport:.9},third={...n(60,.95,1.12,.8),onsetConfidence:.95,frameSupport:.9};
+ const wave=Float32Array.from({length:rate*1.5},(_,i)=>{const t=i/rate;let value=0;for(const [s,amp,shape]of [[.1,.2,0],[.55,.065,1],[.95,.19,0]]){const age=t-s;if(age<0||age>.17)continue;value+=amp*Math.min(1,age/(shape?.028:.006))*Math.exp(-age*(shape?5:16))*(Math.sin(2*Math.PI*hz(60)*age)+ (shape?-.62:.45)*Math.sin(4*Math.PI*hz(60)*age)*Math.exp(-age*15));}return value;});
+ const r=suppressEchoNotes({notes:[first,second,third],diagnostics:{}},wave,rate,'balanced');assert.equal(r.notes.length,3);
+});
+test('quiet diffuse tail is suppressed only without independent attack evidence',()=>{
+ const first={...n(60,.1,.3,.8),onsetConfidence:.95,frameSupport:.9},tail={...n(60,.42,.56,.24),onsetConfidence:.39,frameSupport:.3};
+ const wave=audio([[60,.1,.7,.1]],1);
+ const evidence=(s,r,x)=>x===first?{after:.1,before:0,rise:100}:{after:.018,before:.016,rise:1.125};
+ const result=suppressEchoNotes({notes:[first,tail],diagnostics:{}},wave,rate,'balanced',evidence);assert.equal(result.notes.length,1);assert.equal(result.diagnostics.echoTails,1);
+ const real={...tail,onsetConfidence:.95,frameSupport:.9};assert.equal(suppressEchoNotes({notes:[first,real],diagnostics:{}},wave,rate,'balanced',evidence).notes.length,2);
 });

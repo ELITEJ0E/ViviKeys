@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {pitchEnergy,measureAttack,verifyPitchEvents,recoverPitchEvents,suppressPitchFragments,mergeSustainedReattacks,reattackEvidence} from '../src/pitchEvidence.js';
+import test from 'node:test';import assert from 'node:assert/strict';import {pitchEnergy,measureAttack,verifyPitchEvents,recoverPitchEvents,suppressPitchFragments,mergeSustainedReattacks,reattackEvidence,auditPitchCandidates,pitchSupport} from '../src/pitchEvidence.js';
 const rate=22050,hz=m=>440*2**((m-69)/12),n=(midi,start,end,velocity=.7)=>({midi,start,end,velocity,hand:midi<60?'left':'right'});
 function audio(tones,duration=2){return Float32Array.from({length:Math.round(rate*duration)},(_,i)=>{const t=i/rate;let v=0;for(const [m,start,end,a]of tones){if(t>=start&&t<end)v+=a*Math.min(1,(t-start)/.008,(end-t)/.008)*Math.sin(2*Math.PI*hz(m)*(t-start));}return v;});}
 test('sustained D4 with changing bass is not repeatedly struck',()=>{const notes=[n(62,.1,.3),n(62,.3,.5),n(62,.5,.7),n(62,.7,.9),n(62,.9,1.1),n(53,.3,.5),n(53,.7,.9)];const wave=audio([[62,.1,1.1,.15],[53,.3,.5,.25],[53,.7,.9,.25]]);const result=verifyPitchEvents(notes,wave,rate,'clean');assert.equal(result.notes.filter(n=>n.midi===62).length,1);assert.equal(result.notes.find(n=>n.midi===62).end,1.1);assert.equal(result.diagnostics.merged,4);assert.equal(result.notes.filter(n=>n.midi===53).length,2);});
@@ -90,4 +90,26 @@ test('sustain cleanup does not remove a real ascending melody or merge through a
  const notes=[n(60,.1,.25),n(62,.25,.4),n(64,.4,.55),n(65,.55,.7),n(65,.8,1)];
  const wave=audio(notes.map(x=>[x.midi,x.start,x.end,.1]),1.2);
  assert.deepEqual(mergeSustainedReattacks({notes,diagnostics:{}},wave,rate,'balanced').notes,notes);
+});
+
+test('final audit removes unsupported model notes, even confident ones, but retains quiet real notes',()=>{
+ const wave=audio([[60,.1,.75,.15],[67,.24,.52,.003],[72,.85,1.15,.10]],1.4);
+ const notes=[{...n(60,.1,.75),onsetConfidence:.95},{...n(61,.2,.55,.22),onsetConfidence:.98,recovered:true,frameSupport:.22},{...n(67,.24,.52,.1),onsetConfidence:.7},{...n(72,.85,1.15),onsetConfidence:.9}];
+ const r=auditPitchCandidates({notes,diagnostics:{}},wave,rate,'balanced');
+ assert.deepEqual(r.notes.map(x=>x.midi),[60,67,72]);assert.equal(r.diagnostics.unsupported,1);
+});
+test('final audit distinguishes a synchronized weak harmonic from an independently played octave',()=>{
+ const wave=Float32Array.from({length:rate*2},(_,i)=>{const t=i/rate;if(t<.1||t>1.1)return 0;const age=t-.1,env=Math.min(1,age/.01)*Math.exp(-age*1.8);return env*(.19*Math.sin(2*Math.PI*hz(48)*age)+.045*Math.sin(2*Math.PI*hz(60)*age));});
+ const low={...n(48,.1,1.1,.8),onsetConfidence:.96},upper={...n(60,.1,1.1,.32),onsetConfidence:.48,recovered:true};
+ assert.equal(auditPitchCandidates({notes:[low,upper],diagnostics:{}},wave,rate,'balanced').notes.length,1);
+ const independent={...upper,onsetConfidence:.95,velocity:.75};
+ assert.equal(auditPitchCandidates({notes:[low,independent],diagnostics:{}},wave,rate,'balanced').notes.length,2);
+ const later={...upper,start:.45,end:.9,onsetConfidence:.92};
+ const withOctave=wave.map((v,i)=>{const t=i/rate-.45;return v+(t>=0&&t<.45?.1*Math.min(1,t/.01)*Math.sin(2*Math.PI*hz(60)*t):0);});
+ assert.equal(auditPitchCandidates({notes:[low,later],diagnostics:{}},withOctave,rate,'balanced').notes.length,2);
+});
+test('final audio audit retains genuine chromatic movement and low notes rather than snapping to a key',()=>{
+ const expected=[n(36,.1,.5,.6,'left'),n(60,.15,.28,.2),n(61,.30,.43,.3),n(62,.45,.59,.35),n(63,.61,.8,.3)];
+ const wave=audio(expected.map(x=>[x.midi,x.start,x.end,x.velocity*.15]),1);
+ const r=auditPitchCandidates({notes:expected,diagnostics:{}},wave,rate,'balanced');assert.deepEqual(r.notes.map(x=>x.midi),expected.map(x=>x.midi));
 });

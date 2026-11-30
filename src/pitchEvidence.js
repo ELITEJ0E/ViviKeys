@@ -101,7 +101,7 @@ export function recoverPitchEvents(verified,candidates,samples,rate,profile='bal
   if(duplicate||overlaps.length&&!repeat)continue;
   if(isSilentCandidate(samples,rate,c))continue;
   const e=measure(samples,rate,c),rise=clean?1.7:1.45;
-  const confident=!clean&&(c.onsetConfidence??0)>=.67;
+  const confident=!clean&&(c.onsetConfidence??0)>=.67&&(c.frameSupport??1)>=.26;
   // Quiet notes and short attacks can lack a large absolute amplitude or
   // a long stable fundamental. Lower those gates only when the model and
   // a concentrated, rising pitch agree; retain Clean's old strict gates.
@@ -201,6 +201,85 @@ export function mergeSustainedReattacks(verified,samples,rate,profile='balanced'
    }
   }
   groups.set(note.midi,note);out.push(note);
+ }
+ return {notes:out,diagnostics};
+}
+
+
+// Final source-evidence audit, AFTER recovery. A high neural onset score
+// cannot by itself establish that a separate musical key was played.
+// Measure multiple positions and compare with nearby pitch energy, so a
+// single transient or an unrelated loud drum cannot validate a whole note.
+export function pitchSupport(samples,rate,n){
+ const duration=n.end-n.start,span=Math.max(.065,Math.min(.19,17/hz(n.midi),duration*.9));
+ const positions=[.24,.50,.76],points=[];
+ for(const fraction of positions){
+  const t=n.start+duration*fraction;
+  const own=Math.max(...[-.25,0,.25].map(d=>pitchEnergy(samples,rate,n.midi+d,t,span)));
+  const rival=Math.max(...[-2,-1,1,2].map(d=>pitchEnergy(samples,rate,n.midi+d,t,span)));
+  let power=0,count=0;for(let i=Math.max(0,Math.floor((t-span/2)*rate));i<Math.min(samples.length,Math.ceil((t+span/2)*rate));i++){power+=samples[i]*samples[i];count++;}
+  const rms=Math.sqrt(power/Math.max(1,count));
+  points.push({own,rival,tonality:own/Math.max(.000015,rms),contrast:own/Math.max(.000015,rival)});
+ }
+ return {points,tonality:median(points.map(p=>p.tonality)),contrast:median(points.map(p=>p.contrast)),energy:median(points.map(p=>p.own))};
+}
+
+// An upper partial shares the lower note's time envelope. An independently
+// played octave/interval often has a different attack or decay. Require
+// concordant weak candidate evidence before discarding an ambiguous partial.
+function sharedHarmonic(samples,rate,low,high,clean){
+ const a=Math.max(low.start,high.start),b=Math.min(low.end,high.end);
+ if(b-a<.09||b-a<(high.end-high.start)*.65)return false;
+ const span=Math.min(.15,Math.max(.075,12/hz(low.midi)),(b-a)*.65);
+ const ratios=[],lowLevels=[],highLevels=[];
+ for(const q of [.18,.34,.50,.66,.82]){
+  const t=a+(b-a)*q,l=pitchEnergy(samples,rate,low.midi,t,span),h=pitchEnergy(samples,rate,high.midi,t,span);
+  if(l<.00007||h<.000025)continue;
+  ratios.push(h/l);lowLevels.push(l);highLevels.push(h);
+ }
+ if(ratios.length<4)return false;
+ const typical=median(ratios),spread=median(ratios.map(x=>Math.abs(x-typical)))/Math.max(.00001,typical);
+ // Do not delete a strong or independently articulated upper note. The
+ // audio alone cannot disambiguate every perfectly synchronized octave.
+ const confidence=high.onsetConfidence??0;
+ return typical<(clean?.60:.42)&&spread<(clean?.26:.19)&&confidence<(clean?.76:.60)
+  &&high.velocity<low.velocity*(clean?.85:.70);
+}
+
+export function auditPitchCandidates(verified,samples,rate,profile='balanced',measure=measureAttack){
+ if(profile==='detailed'||!samples.length)return verified;
+ const clean=profile==='clean',notes=[...verified.notes].sort((a,b)=>a.start-b.start||a.midi-b.midi),diagnostics={...verified.diagnostics,unsupported:0,sharedPartials:0},out=[];
+ const active=new Map();
+ for(const n of notes){
+  const s=pitchSupport(samples,rate,n),e=measure(samples,rate,n),confidence=n.onsetConfidence??0,frames=n.frameSupport??1;
+  // Low bass requires more time to resolve. Use only a strong absence of
+  // evidence there rather than penalizing the expected broad spectral peak.
+  const bass=n.midi<45,short=n.end-n.start<.11;
+  const noPitch=s.energy<.000025||(s.tonality<(bass?.018:clean?.075:.05)&&s.contrast<(bass?.55:clean?.92:.78));
+  const inconsistent=!bass&&s.points.filter(p=>p.tonality>=(clean?.11:.075)&&p.contrast>=(clean?1.0:.88)).length<2;
+  const weakModel=confidence<(clean?.74:.60)||frames<(clean?.43:.34);
+  const independent=e.rise>=1.55&&e.prominence>=1.15&&s.tonality>=.10;
+  if(noPitch||(!bass&&inconsistent&&weakModel&&!independent&&(short||n.recovered||n.velocity<(clean?.5:.34)))){
+   diagnostics.unsupported++;continue;
+  }
+  let harmonic=false;
+  if(n.midi>=48&&confidence<(clean?.76:.60)){
+   for(const interval of [12,19,24,28,31]){
+    const candidates=active.get(n.midi-interval)||[];
+    // Notes in this list are only the surviving lower-pitch events.
+    for(let i=candidates.length-1;i>=0;i--){
+     const low=candidates[i];if(low.end<n.start+.065)break;
+     if(low.start>n.start+.035||Math.abs(low.start-n.start)>.065)continue;
+     if(sharedHarmonic(samples,rate,low,n,clean)){harmonic=true;break;}
+    }
+    if(harmonic)break;
+   }
+  }
+  if(harmonic){diagnostics.sharedPartials++;continue;}
+  if(!active.has(n.midi))active.set(n.midi,[]);const list=active.get(n.midi);
+  // Bound the active history per key; canonical notes do not overlap.
+  while(list.length&&list[0].end<n.start-.20)list.shift();
+  list.push(n);out.push(n);
  }
  return {notes:out,diagnostics};
 }

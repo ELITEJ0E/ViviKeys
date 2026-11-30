@@ -1,8 +1,9 @@
 // Recorded Salamander Grand Piano V3. See /piano-credits.txt.
-// The original stereo recording supplies the acoustic space. No added delay.
+// Recorded stereo strings with a longer damper release and diffuse room return.
+import {applyPianoRoom,ROOM_MIX} from './pianoRoom.js';
 export const GRAND_RATE=24000;
 export const ROOTS=Array.from({length:30},(_,i)=>21+i*3);
-export const PIANO_RENDER_VERSION=6;
+export const PIANO_RENDER_VERSION=7;
 const valid=n=>Number.isInteger(n.midi)&&n.midi>=21&&n.midi<=108&&Number.isFinite(n.start)&&Number.isFinite(n.end)&&n.start>=0&&n.end>n.start;
 export function sampleFor(note){const v=Math.max(0,Math.min(1,Number.isFinite(note.velocity)?note.velocity:.55));const layer=v<.35?5:v<.72?10:14,root=Math.max(21,Math.min(108,21+Math.round((note.midi-21)/3)*3));return {layer,root,key:layer+':'+root,velocity:v};}
 export function preparePianoNotes(notes,hand='both',articulation='exact'){
@@ -38,10 +39,10 @@ export function neededSamples(notes,hand='both'){const map=new Map();for(const n
 export function resonanceEnvelope(midi,elapsed){
  if(elapsed<=0)return 1;
  const bass=midi<48,mid=midi<72;
- const fast=bass?.24:mid?.20:.15,slow=bass?.88:mid?.69:.49;
- return .76*Math.exp(-elapsed/fast)+.24*Math.exp(-elapsed/slow);
+ const fast=bass?.34:mid?.29:.22,slow=bass?1.18:mid?.96:.72;
+ return .55*Math.exp(-elapsed/fast)+.45*Math.exp(-elapsed/slow);
 }
-export function mixGrandPiano(notes,duration,hand,samples,rate=GRAND_RATE){
+export function mixGrandPiano(notes,duration,hand,samples,rate=GRAND_RATE,room=ROOM_MIX){
  if(!Number.isFinite(duration)||duration<=0||duration>900)throw Error('Invalid piano duration');
  const length=Math.max(1,Math.round(duration*rate)),mix=new Float32Array(length*2);
  for(const n of preparePianoNotes(notes,hand)){
@@ -51,7 +52,7 @@ export function mixGrandPiano(notes,duration,hand,samples,rate=GRAND_RATE){
   // Each key owns its own recorded decay. A note-off gradually damps the
   // string; another pitch never cuts it off. Same-key re-strikes damp the
   // residual tail smoothly without replaying the old hammer transient.
-  const release=Math.max(1,Math.round((n.midi<48?2.6:n.midi<72?2.1:1.6)*rate));
+  const release=Math.max(1,Math.round((n.midi<48?3.4:n.midi<72?2.8:2.2)*rate));
   const untilNext=Number.isFinite(n.nextStart)?Math.max(0,Math.round(n.nextStart*rate)-start):Infinity;
   const sampleCount=Math.floor((Math.min(l.length,r.length)-1)/step);
   const count=Math.min(length-start,hold+release,sampleCount);
@@ -69,8 +70,9 @@ export function mixGrandPiano(notes,duration,hand,samples,rate=GRAND_RATE){
    mix[i+1]+=(r[k]+(r[k+1]-r[k])*q)*a;
   }
  }
- // Preserve the stereo mic recording and dynamics, with peak headroom.
- // No delayed taps, doubling, modulation, or extra reverb.
+ // Add a quiet, dense stereo acoustic field, never a separately delayed hammer.
+ // Normalize the complete dry + wet mix together to preserve headroom.
+ applyPianoRoom(mix,rate,room);
  let peak=.001;for(const v of mix)peak=Math.max(peak,Math.abs(v));const gain=Math.min(3,.88/peak),buffer=new ArrayBuffer(44+length*4),d=new DataView(buffer),str=(i,s)=>{for(let j=0;j<s.length;j++)d.setUint8(i+j,s.charCodeAt(j));};
  str(0,'RIFF');d.setUint32(4,buffer.byteLength-8,true);str(8,'WAVEfmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,2,true);d.setUint32(24,rate,true);d.setUint32(28,rate*4,true);d.setUint16(32,4,true);d.setUint16(34,16,true);str(36,'data');d.setUint32(40,length*4,true);
  for(let i=0;i<mix.length;i++)d.setInt16(44+i*2,Math.round(Math.max(-1,Math.min(1,mix[i]*gain))*32767),true);

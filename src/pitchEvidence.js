@@ -123,3 +123,41 @@ export function recoverPitchEvents(verified,candidates,samples,rate,profile='bal
  }
  return {notes:result.sort((a,b)=>a.start-b.start||a.midi-b.midi),diagnostics};
 }
+
+export function suppressPitchFragments(verified,samples,rate,profile='balanced',measure=measureAttack){
+ if(profile==='detailed'||!samples.length)return verified;
+ const clean=profile==='clean',notes=verified.notes.map(n=>({...n})).sort((a,b)=>a.start-b.start||a.midi-b.midi),diagnostics={...verified.diagnostics,fragments:0,restrikes:0};
+ const groups=new Map();for(const n of notes){if(!groups.has(n.midi))groups.set(n.midi,[]);groups.get(n.midi).push(n);}
+ const removed=new Set();
+ for(const n of notes){
+  const length=n.end-n.start;if(length>(clean?.20:.135))continue;
+  const nearby=[...(groups.get(n.midi-1)||[]),...(groups.get(n.midi+1)||[])].filter(x=>x.start<n.end+.045&&x.end>n.start-.045&&!removed.has(x));
+  if(!nearby.length)continue;
+  const e=measure(samples,rate,n),confidence=n.onsetConfidence??0;
+  // A vocal slide, leakage or short spectral fragment next to a stronger
+  // stable note is not necessarily a new piano key. Confirm the competing
+  // pitch at two positions, not just a single local spectrum.
+  if(confidence>=(clean?.84:.90)&&e.rise>=1.6&&e.prominence>=1.15)continue;
+  for(const other of nearby){
+   if(other.end-other.start<length*1.45||other.velocity<n.velocity*.95)continue;
+   const t1=n.start+length*.30,t2=n.start+length*.72,span=Math.max(.075,Math.min(.16,15/hz(n.midi)));
+   const a1=pitchEnergy(samples,rate,n.midi,t1,span),a2=pitchEnergy(samples,rate,n.midi,t2,span);
+   const b1=pitchEnergy(samples,rate,other.midi,t1,span),b2=pitchEnergy(samples,rate,other.midi,t2,span),ratio=clean?1.22:1.42;
+   if(b1>a1*ratio&&b2>a2*ratio&&e.prominence<(clean?1.12:1.0)&&(!(e.rise>=1.65&&e.tonality>=.18)||confidence<(clean?.60:.48))){removed.add(n);diagnostics.fragments++;break;}
+  }
+ }
+ // Merge close same-key fragments only when waveform energy never drops
+ // enough to support a new hammer strike and model onset is not independent.
+ for(const group of groups.values()){
+  let previous=null;
+  for(const n of group){if(removed.has(n))continue;
+   if(previous&&n.start-previous.end<=(clean?.055:.035)&&n.start-previous.end>=-.005&&n.start-previous.start<=(clean?.20:.16)){
+    const e=measure(samples,rate,n),confidence=n.onsetConfidence??0;
+    const strong=confidence>=(clean?.78:.73)&&e.rise>=1.20&&e.prominence>=1.08;
+    if(!strong&&e.before>=e.after*.78&&e.rise<1.28){previous.end=Math.max(previous.end,n.end);previous.velocity=Math.max(previous.velocity,n.velocity);removed.add(n);diagnostics.restrikes++;continue;}
+   }
+   previous=n;
+  }
+ }
+ return {notes:notes.filter(n=>!removed.has(n)),diagnostics};
+}

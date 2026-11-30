@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {pitchEnergy,measureAttack,verifyPitchEvents,recoverPitchEvents} from '../src/pitchEvidence.js';
+import test from 'node:test';import assert from 'node:assert/strict';import {pitchEnergy,measureAttack,verifyPitchEvents,recoverPitchEvents,suppressPitchFragments} from '../src/pitchEvidence.js';
 const rate=22050,hz=m=>440*2**((m-69)/12),n=(midi,start,end,velocity=.7)=>({midi,start,end,velocity,hand:midi<60?'left':'right'});
 function audio(tones,duration=2){return Float32Array.from({length:Math.round(rate*duration)},(_,i)=>{const t=i/rate;let v=0;for(const [m,start,end,a]of tones){if(t>=start&&t<end)v+=a*Math.min(1,(t-start)/.008,(end-t)/.008)*Math.sin(2*Math.PI*hz(m)*(t-start));}return v;});}
 test('sustained D4 with changing bass is not repeatedly struck',()=>{const notes=[n(62,.1,.3),n(62,.3,.5),n(62,.5,.7),n(62,.7,.9),n(62,.9,1.1),n(53,.3,.5),n(53,.7,.9)];const wave=audio([[62,.1,1.1,.15],[53,.3,.5,.25],[53,.7,.9,.25]]);const result=verifyPitchEvents(notes,wave,rate,'clean');assert.equal(result.notes.filter(n=>n.midi===62).length,1);assert.equal(result.notes.find(n=>n.midi===62).end,1.1);assert.equal(result.diagnostics.merged,4);assert.equal(result.notes.filter(n=>n.midi===53).length,2);});
@@ -57,4 +57,18 @@ test('strong overlapping reattack splits a long held note, weak duplicate cannot
  const wave=audio([[60,.1,.9,.1]],1.2),evidence=()=>({after:.01,rise:1.4,prominence:1.5,tonality:.3,persistence:.7});
  const result=recoverPitchEvents({notes:[original],diagnostics:{}},[repeat,weak],wave,rate,'balanced',evidence);
  assert.deepEqual(result.notes.map(x=>[x.start,x.end]),[[.1,.5],[.5,.75]]);assert.equal(original.end,.9);
+});
+
+test('short adjacent-pitch leakage is rejected but real semitone chords survive',()=>{
+ const sustained={...n(60,.1,.9,.8),onsetConfidence:.9},fragment={...n(61,.35,.43,.4),onsetConfidence:.3},quiet={...n(64,.52,.60,.12),onsetConfidence:.8};
+ const wave=audio([[60,.1,.9,.20],[64,.52,.60,.02]],1.2);
+ const r=suppressPitchFragments({notes:[sustained,fragment,quiet],diagnostics:{}},wave,rate,'balanced');assert.deepEqual(r.notes.map(x=>x.midi),[60,64]);assert.equal(r.diagnostics.fragments,1);
+ const chord=audio([[60,.1,.9,.16],[61,.35,.43,.18]],1.2);
+ assert.equal(suppressPitchFragments({notes:[sustained,fragment],diagnostics:{}},chord,rate,'balanced').notes.length,2);
+});
+test('short same-key continuation merges only if energy does not show a fresh attack',()=>{
+ const notes=[{...n(58,.1,.20),onsetConfidence:.9},{...n(58,.20,.65),onsetConfidence:.3}];
+ const wave=audio([[58,.1,.65,.2]],1);
+ const result=suppressPitchFragments({notes,diagnostics:{}},wave,rate,'balanced',()=>({before:.02,after:.02,rise:1,prominence:2}));assert.equal(result.notes.length,1);assert.equal(result.diagnostics.restrikes,1);
+ const repeat=suppressPitchFragments({notes,diagnostics:{}},wave,rate,'balanced',()=>({before:.001,after:.02,rise:20,prominence:2}));assert.equal(repeat.notes.length,2);
 });

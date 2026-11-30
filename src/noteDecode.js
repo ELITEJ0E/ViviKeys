@@ -1,7 +1,7 @@
 import {outputToNotesPoly,noteFramesToTime} from '@spotify/basic-pitch';
 import {normalizeNotes} from './music.js';
 import {PROFILES,refineNotes,consolidateFrameEvents} from './transcription.js';
-import {measureAttack,verifyPitchEvents,recoverPitchEvents} from './pitchEvidence.js';
+import {measureAttack,verifyPitchEvents,recoverPitchEvents,suppressPitchFragments} from './pitchEvidence.js';
 const rows=(packed,cols)=>Array.from({length:packed.length/cols},(_,i)=>Array.from(packed.subarray(i*cols,(i+1)*cols)));
 export function decodeNotes({frames,onsets,cols=88,samples,rate=22050,duration,profile}){
  const settings=PROFILES[profile]||PROFILES.balanced,modelFrames=rows(frames,cols),modelOnsets=rows(onsets,cols);
@@ -18,5 +18,5 @@ export function decodeNotes({frames,onsets,cols=88,samples,rate=22050,duration,p
  // bounded onset-driven recovery pass instead of that second global scan.
  const recovery=timed(decode(profile==='clean'?.38:.26,profile==='clean'?.25:.22,profile==='clean'?4:3,true,false),'detailed');
  const cache=new Map(),measure=(wave,hz,n)=>{const key=n.midi+':'+n.start+':'+n.end;let e=cache.get(key);if(!e){e=measureAttack(wave,hz,n);cache.set(key,e);}return e;};
- return recoverPitchEvents(verifyPitchEvents(notes,samples,rate,profile,measure),recovery,samples,rate,profile,measure);
+ return suppressPitchFragments(recoverPitchEvents(verifyPitchEvents(notes,samples,rate,profile,measure),recovery,samples,rate,profile,measure),samples,rate,profile,measure);
 }

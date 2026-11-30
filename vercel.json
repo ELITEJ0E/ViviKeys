@@ -22,6 +22,12 @@
   "functions": {
     "api/qq-music.js": {
       "maxDuration": 60
+    },
+    "api/suno-rights.js": {
+      "maxDuration": 60
+    },
+    "api/suno-audio.js": {
+      "maxDuration": 60
     }
   }
 }

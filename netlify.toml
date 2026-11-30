@@ -16,6 +16,18 @@
   force = true
 
 [[redirects]]
+  from = "/api/suno-rights"
+  to = "/.netlify/functions/suno-rights"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/suno-audio"
+  to = "/.netlify/functions/suno-audio"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/api/youtube/*"
   to = "https://chord-extractor.joel-tan.prod.page/:splat"
   status = 200

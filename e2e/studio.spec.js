@@ -283,3 +283,9 @@ test('desktop library dropdown searches, toggles, and keeps the studio mounted',
  await panel.getByLabel('Search saved songs').fill('missing');await expect(panel.getByRole('button',{name:'Clear search'})).toBeVisible();await panel.getByRole('button',{name:'Clear search'}).click();await expect(panel.getByLabel('Search saved songs')).toHaveValue('');await trigger.click();await expect(panel).toHaveCount(0);await trigger.click();await expect(panel).toBeVisible();await page.keyboard.press('Escape');await expect(panel).toHaveCount(0);await expect(canvas).toHaveAttribute('data-library-probe','retained');
  await page.setViewportSize({width:390,height:844});await page.locator('.bottom').getByRole('button',{name:'Library'}).click();await expect(page.getByRole('heading',{name:'Song Library'})).toBeVisible();
 });
+
+test('Suno song link imports public audio and runs real transcription',async({page})=>{
+ const id='12345678-1234-1234-1234-123456789abc',rate=22050,len=rate*2,b=Buffer.alloc(44+len*2);b.write('RIFF');b.writeUInt32LE(b.length-8,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(rate,24);b.writeUInt32LE(rate*2,28);b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(len*2,40);for(let i=0;i<len;i++){const t=i/rate;b.writeInt16LE(Math.round(9000*Math.sin(2*Math.PI*261.626*t)*Math.min(1,t*100)*Math.exp(-t)),44+i*2);}
+ await page.route('https://cdn1.suno.ai/'+id+'.mp3',route=>route.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*','Content-Type':'audio/wav'},body:b}));
+ await page.goto('/');await page.getByLabel('Music URL').fill('https://suno.com/song/'+id);await page.getByRole('button',{name:'Analyze',exact:true}).click();await expect(page.getByRole('heading',{name:'Suno 12345678'})).toBeVisible({timeout:120000});await expect(page.getByRole('button',{name:'Play',exact:true})).toBeEnabled();
+});

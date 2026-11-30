@@ -19,4 +19,6 @@ export function youtubeVideoId(value){
  return /^[A-Za-z0-9_-]{11}$/.test(id||'')?id:null;
  }catch{return null;}
 }
-export function canonicalMusicLink(value){const link=musicLink(value),id=youtubeVideoId(link);return id?'https://www.youtube.com/watch?v='+id:link;}
+export function canonicalMusicLink(value){const link=musicLink(value),id=youtubeVideoId(link),suno=sunoClipId(link);return id?'https://www.youtube.com/watch?v='+id:suno?'https://suno.com/song/'+suno:link;}
+
+export function sunoClipId(value){try{const u=new URL(value);if(u.protocol!=='https:'||u.username||u.password||u.port||!['suno.com','www.suno.com','suno.ai','www.suno.ai'].includes(u.hostname))return null;return u.pathname.match(/^\/(?:song|embed)\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i)?.[1]?.toLowerCase()||null;}catch{return null;}}

@@ -330,3 +330,14 @@ test('authorized recording stops and directly analyzes the audio without a previ
  expect(await page.evaluate(()=>window.__testDisplayTracks.every(t=>t.readyState==='ended'))).toBe(true);
  await page.evaluate(()=>window.__recordContext.close());
 });
+
+test('first visit does not request model, piano samples or third-party services',async({page})=>{
+ const requests=[];page.on('request',r=>requests.push(r.url()));
+ await page.goto('/');await expect(page.getByRole('heading',{name:'Your music, decoded.'})).toBeVisible();
+ await page.evaluate(()=>navigator.serviceWorker.ready);await expect.poll(()=>page.evaluate(()=>!!navigator.serviceWorker.controller)).toBeTruthy();
+ const cached=await page.evaluate(async()=>{const keys=await caches.keys();const result=[];for(const key of keys)for(const req of await (await caches.open(key)).keys())result.push(new URL(req.url).pathname);return result;});
+ expect(cached.some(p=>p.startsWith('/model/')||p.startsWith('/grand-piano/'))).toBe(false);
+ await page.getByLabel('Music URL').focus();await page.waitForTimeout(350);
+ const origin=new URL(page.url()).origin;expect(requests.filter(url=>url.startsWith('http')&&!url.startsWith(origin+'/'))).toEqual([]);
+ expect(requests.filter(url=>/\/model\/|\/grand-piano\//.test(url))).toEqual([]);
+});

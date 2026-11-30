@@ -330,3 +330,5 @@ html[data-theme=light] .library-dropdown{--lib-bg:rgba(255,255,255,.97);--lib-se
 @keyframes tab-record-pulse{50%{opacity:.4}}
 @media(prefers-reduced-motion:reduce){.tab-record-dot{animation:none}}
 @media(max-width:750px){.import .tab-record-trigger{min-width:32px;padding:5px 8px}.import .tab-record-trigger span{display:none}}
+
+.feature-loading{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:9px;padding:22px;text-align:center;min-height:70px}.feature-spinner{width:16px;height:16px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--vk-accent);animation:vk-reanalyze-spin .8s linear infinite}.feature-loading small{color:var(--muted)}@media(prefers-reduced-motion:reduce){.feature-spinner{animation:none}}

@@ -313,3 +313,20 @@ test('authorized tab recording handles missing audio without leaving screen shar
  await page.addInitScript(()=>{Object.defineProperty(navigator.mediaDevices,'getDisplayMedia',{configurable:true,value:async()=>{const canvas=document.createElement('canvas');canvas.width=320;canvas.height=180;const stream=canvas.captureStream(5);window.__testDisplayTracks=stream.getTracks();return stream;}});});
  await page.goto('/');await page.getByRole('button',{name:'Record tab audio',exact:true}).click();const modal=page.getByRole('dialog',{name:'Record tab audio'});await expect(modal).toBeVisible();await expect(modal.getByRole('button',{name:'Start recording'})).toBeDisabled();await modal.getByRole('checkbox').check();await modal.getByRole('button',{name:'Start recording'}).click();await expect(modal.getByRole('alert')).toContainText('No tab audio was shared');expect(await page.evaluate(()=>window.__testDisplayTracks.every(t=>t.readyState==='ended'))).toBe(true);
 });
+
+test('authorized recording stops and directly analyzes the audio without a preview step',async({page})=>{
+ await page.addInitScript(()=>{
+  Object.defineProperty(navigator.mediaDevices,'getDisplayMedia',{configurable:true,value:async()=>{
+   const ctx=new AudioContext(),destination=ctx.createMediaStreamDestination(),osc=ctx.createOscillator(),gain=ctx.createGain();osc.frequency.value=261.626;gain.gain.value=.15;osc.connect(gain).connect(destination);osc.start();await ctx.resume();window.__recordContext=ctx;
+   const canvas=document.createElement('canvas');canvas.width=320;canvas.height=180;
+   const tracks=[...canvas.captureStream(5).getVideoTracks(),...destination.stream.getAudioTracks()];window.__testDisplayTracks=tracks;
+   return new MediaStream(tracks);
+  }});
+ });
+ await page.goto('/');await page.getByRole('button',{name:'Record tab audio',exact:true}).click();
+ const modal=page.getByRole('dialog',{name:'Record tab audio'});await modal.getByLabel('Recording title').fill('One-shot recording');await modal.getByRole('checkbox').check();await modal.getByRole('button',{name:'Start recording'}).click();
+ await expect(modal.getByText('Recording shared audio')).toBeVisible();await page.waitForTimeout(1800);await modal.getByRole('button',{name:'Stop & analyze'}).click();
+ await expect(modal).toHaveCount(0);await expect(page.getByRole('heading',{name:'One-shot recording'})).toBeVisible({timeout:180000});
+ expect(await page.evaluate(()=>window.__testDisplayTracks.every(t=>t.readyState==='ended'))).toBe(true);
+ await page.evaluate(()=>window.__recordContext.close());
+});

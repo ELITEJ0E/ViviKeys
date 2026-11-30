@@ -16,10 +16,10 @@ export async function startTabRecording({signal,onFinish,onError,onTick=()=>{},m
  // stays alive only because the display capture API requires a visual source.
  const mime=['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus'].find(t=>Recorder.isTypeSupported?.(t));
  let recorder;try{recorder=new Recorder(new Stream(audio),{...(mime?{mimeType:mime}:{}),audioBitsPerSecond:160000});}catch(e){release();throw e;}
- let chunks=[],size=0,timer=null,deadline=null,settled=false,discard=false,started=performance.now();
+ let chunks=[],size=0,timer=null,deadline=null,settled=false,discard=false,stopping=false,started=performance.now();
  function cleanup(){clearInterval(timer);clearTimeout(deadline);signal?.removeEventListener('abort',cancel);for(const t of tracks)t.removeEventListener('ended',stop);release();}
  function fail(error){if(settled)return;settled=true;discard=true;chunks=[];try{if(recorder.state!=='inactive')recorder.stop();}catch{}cleanup();onError(error);}
- function stop(){if(settled)return;clearInterval(timer);clearTimeout(deadline);try{if(recorder.state!=='inactive')recorder.stop();else if(!settled){settled=true;cleanup();if(!discard)onError(Error('Recording ended before audio was received.'));}}catch(e){fail(e);}}
+ function stop(){if(settled||stopping)return;stopping=true;clearInterval(timer);clearTimeout(deadline);try{if(recorder.state!=='inactive')recorder.stop();else if(!settled){settled=true;cleanup();if(!discard)onError(Error('Recording ended before audio was received.'));}}catch(e){fail(e);}}
  function cancel(){if(settled)return;discard=true;settled=true;chunks=[];try{if(recorder.state!=='inactive')recorder.stop();}catch{}cleanup();}
  recorder.ondataavailable=e=>{if(settled||discard||!e.data?.size)return;size+=e.data.size;if(size>MAX_RECORDING_BYTES){fail(Error('Recording exceeds 80 MB. Record a shorter section.'));return;}chunks.push(e.data);};
  recorder.onerror=e=>fail(e.error||Error('Tab audio recording failed.'));

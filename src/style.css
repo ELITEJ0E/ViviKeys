@@ -250,3 +250,22 @@ html[data-theme=light] .roll-scroll{scrollbar-color:#9daec6 transparent}html[dat
 
 .video-export-info{display:flex;align-items:center;justify-content:space-between;gap:10px}.video-export-info>div{flex:1;min-width:0}.video-export-info strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.video-export-info small{display:block;color:var(--muted);margin-top:4px}.video-export-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px 12px}.video-export-grid label{min-width:0;display:flex;flex-direction:column;gap:4px}.video-export-grid .vk-select,.video-export-grid input{width:100%;min-width:0}.video-export-grid .vk-select span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.video-export-error{color:#d44a55;font-size:12px;margin:0}.video-export-result{display:flex;flex-direction:column;gap:8px}.video-export-result video{width:100%;max-height:240px;background:#101219;border-radius:8px}.video-export-result a{text-decoration:none;justify-content:center}.video-export-info+div[role=status]{margin-top:8px}
 @media(max-width:750px){.roll-mode .workbar .inline .vk-button[aria-label="Export piano roll video"]{min-width:27px;padding:4px}.video-export-grid{gap:6px 9px}}
+
+/* Desktop library: a nonmodal, searchable panel anchored to the header. */
+.topactions .mobile-library-trigger{display:none}
+.topactions .desktop-library-trigger,.topactions .quick-reanalyze{min-height:34px;gap:6px;padding:6px 10px;font-size:12px;white-space:nowrap}
+.library-dropdown.vk-popover{width:min(420px,calc(100vw - 24px));max-width:none;max-height:min(560px,var(--radix-popover-content-available-height,70dvh));display:flex;flex-direction:column;gap:8px;padding:12px;transform-origin:var(--radix-popover-content-transform-origin)}
+.library-dropdown-head,.library-dropdown-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
+.library-dropdown-head{padding:1px 3px}.library-dropdown-head strong{font-size:14px}.library-dropdown-head small,.library-dropdown-empty{color:var(--muted);font-size:12px}
+.library-dropdown-search{display:flex;align-items:center;gap:7px;padding:0 3px;flex:none}.library-dropdown-search>svg{flex:none;color:var(--muted)}.library-dropdown-search .vk-input{min-width:0;flex:1;height:34px}.library-dropdown-search .vk-button{min-width:34px;min-height:34px;padding:6px}
+.library-dropdown-list{min-height:0;max-height:380px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:2px 0}
+.library-dropdown-row{display:flex;align-items:center;gap:3px;border-radius:9px;padding:4px 3px}.library-dropdown-row:hover{background:var(--vk-hover)}.library-dropdown-row.current{background:var(--vk-field);box-shadow:inset 0 0 0 1px var(--vk-ring)}
+.library-dropdown-row>.vk-button:not(.songopen){width:29px;min-height:31px;padding:5px;flex:none;background:transparent;border-color:transparent}
+.library-dropdown-row .songopen{gap:8px;padding:5px;min-height:43px;flex:1;min-width:0;border:0;background:transparent}
+.library-mini-art{display:grid;place-items:center;width:33px;height:33px;flex:none;border-radius:8px;background:var(--vk-field);color:var(--vk-accent)}
+.library-song-label{flex:1;min-width:0;text-align:left}.library-song-label strong,.library-song-label small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.library-song-label strong{font-size:12px;font-weight:600}.library-song-label small{font-size:10px;color:var(--muted);margin-top:3px}.library-current-check{color:var(--vk-accent);flex:none}
+.library-dropdown-empty{padding:22px 10px;text-align:center}.library-dropdown-footer{padding-top:8px;border-top:1px solid var(--line)}.library-dropdown-footer .vk-button{flex:1;min-height:33px;font-size:12px}
+@keyframes vk-reanalyze-spin{to{transform:rotate(360deg)}}.reanalyze-spin{animation:vk-reanalyze-spin 1.2s linear infinite}
+@media(min-width:751px) and (max-width:1050px){.top{gap:8px;padding-left:12px;padding-right:12px}.top .seg button{padding-left:8px;padding-right:8px;font-size:12px}.topactions{gap:4px}.topactions .quick-reanalyze,.topactions .desktop-library-trigger{padding:6px}.topactions .quick-reanalyze span{display:none}}
+@media(max-width:750px){.topactions .desktop-library-trigger{display:none}.topactions .mobile-library-trigger{display:inline-flex}.topactions .quick-reanalyze{min-height:36px;padding:7px}.library-dropdown{display:none!important}}
+@media(prefers-reduced-motion:reduce){.reanalyze-spin{animation:none}}

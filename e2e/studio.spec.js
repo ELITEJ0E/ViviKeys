@@ -289,3 +289,22 @@ test('Suno song link imports public audio and runs real transcription',async({pa
  await page.route('https://cdn1.suno.ai/'+id+'.mp3',route=>route.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*','Content-Type':'audio/wav'},body:b}));
  await page.goto('/');await page.getByLabel('Music URL').fill('https://suno.com/song/'+id);await page.getByRole('button',{name:'Analyze',exact:true}).click();await expect(page.getByRole('heading',{name:'Suno 12345678'})).toBeVisible({timeout:120000});await expect(page.getByRole('button',{name:'Play',exact:true})).toBeEnabled();
 });
+
+
+test('unavailable YouTube backend keeps a reference and supports an explicit iframe preview',async({page})=>{
+ await page.route('**/api/youtube/extract',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({code:'BACKEND_UNAVAILABLE',error:'Unavailable'})}));
+ await page.route('https://www.youtube-nocookie.com/embed/**',route=>route.fulfill({status:200,contentType:'text/html',body:'Reference player fixture'}));
+ await page.goto('/');await page.getByLabel('Music URL').fill('https://youtu.be/dQw4w9WgXcQ');await page.getByRole('button',{name:'Analyze',exact:true}).click();
+ await expect(page.getByText('YouTube audio unavailable',{exact:true})).toBeVisible();
+ await expect(page.locator('iframe[title="YouTube reference player"]')).toHaveCount(0);await page.getByRole('button',{name:'Show reference player'}).click();
+ await expect(page.locator('iframe[title="YouTube reference player"]')).toHaveAttribute('src','https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
+ await expect(page.getByLabel('Attach authorized YouTube audio')).toBeVisible();
+});
+test('Spotify link is handled as listening reference, never sent to an extractor',async({page})=>{
+ let requests=0;await page.route('**/api/youtube/extract',route=>{requests++;return route.abort();});
+ await page.route('https://open.spotify.com/embed/**',route=>route.fulfill({status:200,contentType:'text/html',body:'Spotify reference fixture'}));
+ await page.goto('/');await page.getByLabel('Music URL').fill('https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC?si=test');await page.getByRole('button',{name:'Analyze',exact:true}).click();
+ await expect(page.getByText('Spotify listening reference',{exact:true})).toBeVisible();expect(requests).toBe(0);await expect(page.getByLabel('Attach authorized Spotify audio')).toBeVisible();
+ await page.getByRole('button',{name:'Show reference player'}).click();await expect(page.locator('iframe[title="Spotify reference player"]')).toHaveAttribute('src','https://open.spotify.com/embed/track/4uLU6hMCjMI75M1A2tKUQC');
+ await page.getByRole('button',{name:'Hide reference player'}).click();await expect(page.locator('iframe[title="Spotify reference player"]')).toHaveCount(0);
+});

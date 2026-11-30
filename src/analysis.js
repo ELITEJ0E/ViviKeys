@@ -1,23 +1,26 @@
-import {extractYouTubeAudio} from './legacy/utils/extractorConfig.ts';import {ANALYSIS_VERSION} from './transcription.js';import {canonicalMusicLink,isQQMusic,youtubeVideoId,sunoClipId} from './musicLinks.js';
+import {extractYouTubeAudio} from './legacy/utils/extractorConfig.ts';import {ANALYSIS_VERSION} from './transcription.js';import {canonicalMusicLink,isQQMusic,youtubeVideoId,sunoClipId,referenceFor,spotifyTrackId} from './musicLinks.js';
 const MAX=100*1024*1024;const cancelled=s=>{if(s.aborted)throw new DOMException('Cancelled','AbortError')};
 async function blob(r){if(!r.ok)throw Error('Audio request failed (HTTP '+r.status+').');const type=r.headers.get('content-type')||'';if(!/^(audio\/|video\/|application\/octet-stream)/i.test(type))throw Error('The link did not return an audio file.');if(Number(r.headers.get('content-length'))>MAX)throw Error('Maximum file size is 100 MB.');const b=await r.blob();if(b.size>MAX||!b.size)throw Error('Audio file is empty or too large.');return b;}
 export async function retrieve(url,signal,progress){const u=new URL(canonicalMusicLink(url));if(u.protocol!=='https:'||u.username||u.password)throw Error('Enter a public HTTPS music URL.');
+const spotifyId=spotifyTrackId(u.href);
+if(spotifyId){const error=Error('Spotify is available as a listening reference. Attach an independently obtained audio recording that you have permission to analyze.');error.reference=referenceFor(u.href);throw error;}
 const videoId=youtubeVideoId(u.href);
 if(videoId){
  progress('Retrieving YouTube audio',2);
  const authorized=import.meta.env.VITE_YOUTUBE_AUTHORIZED_AUDIO_API;
  // A separately configured service may supply an audio copy the operator
  // has rights to provide. Never use iframe scraping, cookies or IP rotation.
+ try{
  if(authorized){
   const r=await fetch(authorized,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:u.href,videoId}),signal,credentials:'omit'});
   if(r.ok){return {blob:await blob(r),title:decodeURIComponent(r.headers.get('X-Video-Title')||'YouTube recording'),artist:decodeURIComponent(r.headers.get('X-Video-Artist')||''),provider:'YouTube',source:u.href};}
   if(r.status!==404)throw Error('Authorized audio source unavailable (HTTP '+r.status+'). Attach a permitted recording instead.');
  }
- try{const r=await extractYouTubeAudio(u.href,{baseUrl:import.meta.env.VITE_EXTRACTOR_API||'/api/youtube',signal,skipWarmup:true,onProgress:e=>progress(e.message,Math.min(4,e.pct||2))});
+ const r=await extractYouTubeAudio(u.href,{baseUrl:import.meta.env.VITE_EXTRACTOR_API||'/api/youtube',signal,skipWarmup:true,onProgress:e=>progress(e.message,Math.min(4,e.pct||2))});
  if(r.blob.size>MAX||!r.blob.size)throw Error('Audio is empty or exceeds 100 MB.');
  if(r.blob.type&&!/^(audio\/|video\/|application\/octet-stream)/i.test(r.blob.type))throw Error('The audio server returned an unsupported response.');
  return {blob:r.blob,title:r.title,artist:r.artist,source:u.href,provider:'YouTube'};
- }catch(e){if(signal.aborted)throw e;if(['YOUTUBE_BOT_CHALLENGE','YOUTUBE_RATE_LIMITED','YOUTUBE_HTTP_403'].includes(e.code)){const blocked=Error('YouTube did not authorize automated audio retrieval. Attach an authorized audio file for this video, or open the original on YouTube.');blocked.code=e.code;blocked.videoId=videoId;blocked.source=u.href;throw blocked;}if(e.code==='NETWORK_ERROR'){e.videoId=videoId;e.source=u.href;}throw e;}
+ }catch(e){if(signal.aborted)throw e;if(['YOUTUBE_BOT_CHALLENGE','YOUTUBE_RATE_LIMITED','YOUTUBE_HTTP_403'].includes(e.code)){const blocked=Error('YouTube did not authorize automated audio retrieval. Attach an authorized audio file for this video, or open the original on YouTube.');blocked.code=e.code;blocked.videoId=videoId;blocked.source=u.href;blocked.reference=referenceFor(u.href);throw blocked;}e.videoId=videoId;e.source=u.href;e.reference=referenceFor(u.href);throw e;}
 }
 if(isQQMusic(u.href)){progress('Resolving QQ Music song',2);const response=await fetch('/api/qq-music',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:u.href}),signal,credentials:'same-origin'});if(!response.ok){let message=response.status===404?'QQ Music API route is missing (HTTP 404). Check whether the Netlify or Vercel backend function was deployed.':'QQ Music import failed (HTTP '+response.status+').';try{message=(await response.json()).error||message;}catch{}throw Error(message);}const mid=response.headers.get('X-QQ-Mid'),title=decodeURIComponent(response.headers.get('X-QQ-Title')||'QQ Music'),artist=decodeURIComponent(response.headers.get('X-QQ-Artist')||'');progress('Downloading available QQ Music audio',4);return {blob:await blob(response),title,artist,provider:'QQ Music',expectedDuration:Number(response.headers.get('X-QQ-Duration'))||0,source:mid?'https://y.qq.com/n/ryqq/songDetail/'+mid:u.href};}
 if(/\.(mp3|wav|m4a|aac|ogg|flac|webm|mp4)$/i.test(u.pathname)){return {blob:await blob(await fetch(u.href,{signal,credentials:'omit'})),title:decodeURIComponent(u.pathname.split('/').pop()),source:u.href};}

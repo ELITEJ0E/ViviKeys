@@ -314,3 +314,14 @@ html[data-theme=light] .library-dropdown{--lib-bg:rgba(255,255,255,.97);--lib-se
 @media(min-width:751px) and (max-width:1050px){.top{gap:8px;padding-left:12px;padding-right:12px}.top .seg button{padding-left:8px;padding-right:8px;font-size:12px}.topactions{gap:4px}.topactions .quick-reanalyze,.topactions .desktop-library-trigger{padding:6px}.topactions .quick-reanalyze span{display:none}}
 @media(max-width:750px){.topactions .desktop-library-trigger{display:none}.topactions .mobile-library-trigger{display:inline-flex}.topactions .quick-reanalyze{min-height:36px;padding:7px}.library-dropdown{display:none!important}}
 @media(prefers-reduced-motion:reduce){.reanalyze-spin{animation:none}}
+
+.reference-panel.youtube-fallback{display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:12px 14px}
+.reference-header{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.reference-header>div{min-width:0;flex:1}.reference-header>.vk-button{min-height:27px;padding:4px;border:0;background:transparent;color:var(--muted)}
+.reference-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.reference-actions>.vk-button,.reference-actions>.upload,.reference-actions>a{display:inline-flex;align-items:center;gap:6px;min-height:32px;font-size:12px;padding:5px 9px;border-radius:9px}
+.reference-actions>a{text-decoration:none;background:var(--vk-field)}
+.reference-preview{width:min(100%,470px);display:flex;flex-direction:column;gap:5px}
+.reference-preview iframe{display:block;width:100%;border:0;border-radius:12px;min-width:200px}
+.reference-video{aspect-ratio:16/9;min-height:200px}.reference-spotify{height:152px}
+.reference-preview small{font-size:11px;color:var(--muted)}

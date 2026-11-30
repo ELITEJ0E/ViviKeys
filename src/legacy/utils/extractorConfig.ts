@@ -369,6 +369,13 @@ export async function extractYouTubeAudio(
       // A structured 503 may be a provider cooldown, not a sleeping host.
       const details = await response.clone().json().catch(() => null);
       if (details?.code || response.headers.has('Retry-After')) break;
+      // A generic gateway 503 can mean a sleeping container. Check health
+      // between the first two attempts instead of repeatedly posting work.
+      // Structured provider cooldowns above never enter this branch.
+      if (attempt === 0) {
+        onProgress?.({stage:"starting",message:"Checking shared audio server health...",pct:17});
+        await pingExtractorWarmup({baseUrl:apiBase,signal,timeoutMs:9000});
+      }
       // 503 is emitted by blitz.cloud before the sleeping app becomes ready.
       // Do not retry YouTube 403/429/bot challenges; those are separate errors.
       if (attempt < 3) {

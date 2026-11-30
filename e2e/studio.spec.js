@@ -308,3 +308,8 @@ test('Spotify link is handled as listening reference, never sent to an extractor
  await page.getByRole('button',{name:'Show reference player'}).click();await expect(page.locator('iframe[title="Spotify reference player"]')).toHaveAttribute('src','https://open.spotify.com/embed/track/4uLU6hMCjMI75M1A2tKUQC');
  await page.getByRole('button',{name:'Hide reference player'}).click();await expect(page.locator('iframe[title="Spotify reference player"]')).toHaveCount(0);
 });
+
+test('authorized tab recording handles missing audio without leaving screen sharing active',async({page})=>{
+ await page.addInitScript(()=>{Object.defineProperty(navigator.mediaDevices,'getDisplayMedia',{configurable:true,value:async()=>{const canvas=document.createElement('canvas');canvas.width=320;canvas.height=180;const stream=canvas.captureStream(5);window.__testDisplayTracks=stream.getTracks();return stream;}});});
+ await page.goto('/');await page.getByRole('button',{name:'Record tab audio',exact:true}).click();const modal=page.getByRole('dialog',{name:'Record tab audio'});await expect(modal).toBeVisible();await expect(modal.getByRole('button',{name:'Start recording'})).toBeDisabled();await modal.getByRole('checkbox').check();await modal.getByRole('button',{name:'Start recording'}).click();await expect(modal.getByRole('alert')).toContainText('No tab audio was shared');expect(await page.evaluate(()=>window.__testDisplayTracks.every(t=>t.readyState==='ended'))).toBe(true);
+});

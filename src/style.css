@@ -325,3 +325,8 @@ html[data-theme=light] .library-dropdown{--lib-bg:rgba(255,255,255,.97);--lib-se
 .reference-preview iframe{display:block;width:100%;border:0;border-radius:12px;min-width:200px}
 .reference-video{aspect-ratio:16/9;min-height:200px}.reference-spotify{height:152px}
 .reference-preview small{font-size:11px;color:var(--muted)}
+
+.tab-record-trigger{flex:none;gap:6px}.tab-capture-info{display:flex;align-items:center;gap:11px;padding:10px;background:var(--vk-field);border-radius:12px}.tab-capture-info>div{min-width:0;flex:1}.tab-capture-info small{display:block;margin-top:3px}.tab-capture-icon{width:42px;height:42px;flex:none;border-radius:12px;background:var(--vk-hover);color:var(--vk-accent);display:grid;place-items:center}.tab-capture-consent{display:flex!important;align-items:flex-start;gap:8px;line-height:1.5}.tab-capture-consent input{margin-top:3px;flex:none}.tab-capture-status{display:flex;align-items:center;gap:8px;padding:12px;border-radius:12px;background:var(--vk-field)}.tab-capture-status strong{flex:1;font-size:13px}.tab-capture-status>span:last-child{font-variant-numeric:tabular-nums}.tab-record-dot{width:9px;height:9px;border-radius:50%;background:#ef5350;animation:tab-record-pulse 1.8s ease-in-out infinite}.tab-capture-preview{display:block;width:100%;height:40px}.tab-capture-actions{display:flex;gap:8px;flex-wrap:wrap}.tab-capture-actions>.vk-button{flex:1}.tab-capture-error{font-size:12px;color:#d44a55}
+@keyframes tab-record-pulse{50%{opacity:.4}}
+@media(prefers-reduced-motion:reduce){.tab-record-dot{animation:none}}
+@media(max-width:750px){.import .tab-record-trigger{min-width:32px;padding:5px 8px}.import .tab-record-trigger span{display:none}}

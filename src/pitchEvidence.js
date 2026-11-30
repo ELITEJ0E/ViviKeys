@@ -161,3 +161,46 @@ export function suppressPitchFragments(verified,samples,rate,profile='balanced',
  }
  return {notes:notes.filter(n=>!removed.has(n)),diagnostics};
 }
+
+// A vibrato or changing vocal vowel can repeatedly cross a single fixed
+// frequency bin even while the same note is sounding. Track the fundamental
+// and its partials over a small pitch band; a true piano re-strike needs an
+// audible release or independent attack, not a new model peak alone.
+const median=xs=>[...xs].sort((a,b)=>a-b)[Math.floor(xs.length/2)];
+export function reattackEvidence(samples,rate,previous,n,clean=false){
+ const span=Math.max(.04,Math.min(.075,10/hz(n.midi))),s=n.start;
+ const points=[];for(let i=-6;i<=6;i++){
+  const center=s+i*.015;let fundamental=0,upper=0;
+  for(let h=1;h<=4;h++){
+   if(h*hz(n.midi)*1.04>=rate/2)break;
+   let power=0;for(const offset of [-.65,0,.65])power=Math.max(power,pitchEnergy(samples,rate,n.midi+12*Math.log2(h)+offset,center,span));
+   if(h===1)fundamental=power;else upper+=power*power;
+  }
+  upper=Math.sqrt(upper);points.push({fundamental,upper,total:Math.hypot(fundamental,upper)});
+ }
+ const pre=median(points.slice(0,4).map(x=>x.total)),post=median(points.slice(8,12).map(x=>x.total)),valley=Math.min(...points.slice(3,8).map(x=>x.total)),preUpper=median(points.slice(0,4).map(x=>x.upper)),postUpper=Math.max(...points.slice(6,10).map(x=>x.upper));
+ const baseline=Math.min(pre,post),confidence=n.onsetConfidence??0;
+ const release=baseline>.0001&&valley<baseline*(clean?.25:.30);
+ const abrupt=Math.max(...[4,5,6,7].map(i=>points[i+1].total/Math.max(.00005,points[i-1].total)));
+ const attack=confidence>=(clean?.80:.72)&&abrupt>=1.45&&((post>=pre*1.75&&post>.0002)||(postUpper>=Math.max(preUpper*2.3,.00012)&&postUpper>=post*.22&&post>=pre*1.12));
+ return {independent:release||attack,pre,post,valley,ratio:valley/Math.max(.000001,baseline),preUpper,postUpper,abrupt,release,attack};
+}
+export function mergeSustainedReattacks(verified,samples,rate,profile='balanced'){
+ if(profile==='detailed'||!samples.length)return verified;
+ const clean=profile==='clean',diagnostics={...verified.diagnostics,sustained:0},groups=new Map(),out=[];
+ for(const n of [...verified.notes].sort((a,b)=>a.start-b.start||a.midi-b.midi)){
+  const note={...n},previous=groups.get(note.midi);
+  // Keep actual rests and other pitches untouched. Check every contiguous
+  // same-pitch boundary, even if the earlier note is already a long sustain
+  // or the recovery pass labeled the next fragment a high-confidence strike.
+  if(previous&&note.start-previous.end<=(clean?.055:.040)&&note.start-previous.end>=-.015){
+   const evidence=reattackEvidence(samples,rate,previous,note,clean);
+   if(!evidence.independent&&Math.min(evidence.pre,evidence.post)>.0001){
+    previous.end=Math.max(previous.end,note.end);
+    diagnostics.sustained++;continue;
+   }
+  }
+  groups.set(note.midi,note);out.push(note);
+ }
+ return {notes:out,diagnostics};
+}

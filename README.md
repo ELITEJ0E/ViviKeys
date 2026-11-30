@@ -100,3 +100,6 @@ QQ Music imports now honor validated HTTPS QQ CDN roots returned in the playback
 
 ### Detection v10 and audio export
 Balanced and Clean add a final source-audio verification pass for weak short adjacent-pitch fragments and near-contiguous same-key strikes. Strong independently supported notes and chromatic chords are preserved; Detailed remains unfiltered. Re-analyze existing audio. More → Export now offers editable MIDI, MusicXML, rendered piano MP3 (Mediabunny LAME WASM extension) and lossless WAV. Audio export respects the selected hand and uses the canonical performance events at normal tempo. MP3 is encoded in a worker; no files are uploaded. Source and license information: https://github.com/Vanilagy/mediabunny/tree/main/packages/mp3-encoder. User recordings are not committed to the repository.
+
+### Detection v11
+Balanced and Clean now inspect a pitch-tolerant multi-harmonic envelope at contiguous same-pitch boundaries. A new model onset alone is insufficient when a note continues through vibrato or changes in amplitude. Independent attacks and actual rests remain separate, and the first note's velocity and start are retained. This is a heuristic for sustained notes, not source separation. Re-analyze saved audio for the new event list. Private user media is not included in repository fixtures.

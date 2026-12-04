@@ -1,5 +1,5 @@
-export const ANALYSIS_VERSION=13;
-export const PROFILES={balanced:{onset:.45,frame:.30,minFrames:6,minDuration:.065,minStrength:.10,inferOnsets:false,melodia:false,repeatOnset:.48},clean:{onset:.50,frame:.36,minFrames:6,minDuration:.095,minStrength:.16,inferOnsets:false,melodia:false,repeatOnset:.62},detailed:{onset:.25,frame:.25,minFrames:4,minDuration:.035,minStrength:0,inferOnsets:true,melodia:true,repeatOnset:.32}};
+export const ANALYSIS_VERSION=14;
+export const PROFILES={balanced:{onset:.50,frame:.34,minFrames:6,minDuration:.065,minStrength:.10,inferOnsets:false,melodia:false,repeatOnset:.56},clean:{onset:.58,frame:.40,minFrames:6,minDuration:.095,minStrength:.16,inferOnsets:false,melodia:false,repeatOnset:.70},detailed:{onset:.25,frame:.25,minFrames:4,minDuration:.035,minStrength:0,inferOnsets:true,melodia:true,repeatOnset:.32}};
 export function refineNotes(notes,profile='balanced'){const p=PROFILES[profile]||PROFILES.balanced,result=[],previous=new Map();for(const note of [...notes].sort((a,b)=>a.start-b.start||a.midi-b.midi)){if(note.end-note.start<p.minDuration||note.velocity<p.minStrength)continue;const n={...note},last=previous.get(n.midi);if(last&&last.end>n.start){if(n.start-last.start<.025){last.end=Math.max(last.end,n.end);last.velocity=Math.max(last.velocity,n.velocity);continue;}last.end=n.start;}result.push(n);previous.set(n.midi,n);}return result.filter(n=>n.end-n.start>=.025);}
 export function keyboardRange(notes,focused){if(!focused||!notes.length)return focused?[48,84]:[21,108];let low=108,high=21;for(const n of notes){low=Math.min(low,n.midi);high=Math.max(high,n.midi);}let lo=Math.max(21,Math.floor(low/12)*12),hi=Math.min(108,Math.floor(high/12)*12+12);if(hi-lo<35){lo=Math.max(21,Math.min(lo,hi-36));lo=Math.max(21,Math.floor(lo/12)*12);hi=Math.min(108,Math.max(hi,lo+36));}while([1,3,6,8,10].includes(lo%12)&&lo>21)lo--;while([1,3,6,8,10].includes(hi%12)&&hi<108)hi++;return [lo,hi];}
 export function notePosition(n,t,hit,ahead){const scale=hit/ahead;return {top:Math.max(0,hit-(n.end-t)*scale),bottom:Math.min(hit,hit-(n.start-t)*scale),active:n.start<=t&&t<n.end};}
@@ -44,4 +44,16 @@ export function consolidateFrameEvents(events,onsets,profile='balanced'){
   }
  }
  return out.sort((a,b)=>a.startFrame-b.startFrame||a.pitchMidi-b.pitchMidi);
+}
+
+// Recovery is a second chance for genuine notes, not an inferred-onset mode.
+// A real model onset AND sustained frame evidence must agree. Very short
+// attacks need stronger evidence; never use note count or chord size as a cap.
+export function allowRecoveryCandidate(n,profile='balanced'){
+ const clean=profile==='clean',onset=n.onsetConfidence,frames=n.frameSupport,length=n.end-n.start;
+ if(!Number.isFinite(onset)||!Number.isFinite(frames)||!Number.isFinite(length))return false;
+ if(onset<(clean?.62:.50)||frames<(clean?.40:.32))return false;
+ if(length<(clean?.11:.085))return onset>=(clean?.86:.78)&&frames>=(clean?.53:.44);
+ if(n.retrigger&&onset<(clean?.82:.74))return false;
+ return onset>=(clean?.74:.65)||frames>=(clean?.58:.50);
 }

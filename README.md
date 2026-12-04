@@ -127,3 +127,6 @@ Basic Pitch uses a shared TensorFlow.js runtime. If WebGL initialization or infe
 
 ### Low-bandwidth / mainland China startup
 The UI shell is local and opens without requests to Google, YouTube, Spotify, Suno or QQ Music. Those providers are opt-in actions only; their availability varies by network. The analysis engine loads on Analyze/Upload/Re-analyze, notation and optional import/export dialogs load on first use, and the PWA only pre-caches the entry shell. AI model, encoders, workers and piano samples cache on use instead of competing for bandwidth on initial visit. A minimal HTML startup message remains visible while JavaScript loads, with bilingual retry guidance on slow connections. Offline use of a tool requires its resources to have been loaded previously. These changes do not fix DNS/TLS failures or guarantee Netlify reachability from mainland China.
+
+### Detection v14: precision-first recovery
+Balanced and Clean use higher onset/frame thresholds and accept recovery only when real model onset and sustained frame evidence agree. Short and repeated recovery events require stronger support. Detailed is unchanged. Existing saved audio must be re-analyzed; thresholds are provisional until validated on paired real recordings and MIDI.
